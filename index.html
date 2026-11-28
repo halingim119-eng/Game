@@ -1,4 +1,85 @@
-<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#744426"><title>슬라임 레슬링 경기장</title><style>
-*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0}body{display:grid;place-items:center;background:#784b30;font-family:Arial,'Apple SD Gothic Neo',sans-serif;color:#57351c;overflow:hidden}.screen{position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#e9a84e;box-shadow:0 0 0 3px #a85d2d}canvas{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}.title{position:absolute;top:3%;left:50%;transform:translateX(-50%);padding:clamp(5px,1vw,11px) clamp(15px,3vw,34px);border:3px solid #8d4823;background:#ffdd88;box-shadow:3px 4px 0 #8d4823;color:#8d3d1f;white-space:nowrap;font-weight:1000;font-size:clamp(14px,2.1vw,28px);letter-spacing:.08em;text-align:center;text-shadow:1px 1px #fff4b8}.title small{display:block;font-size:.43em;letter-spacing:.19em;margin-top:.2em}.chat-toggle{position:absolute;right:2%;bottom:3%;z-index:3;background:#ffdc80;color:#7b381c;border:3px solid #a45125;box-shadow:3px 3px #82451e;font-weight:bold;padding:8px 12px;cursor:pointer;font-size:clamp(11px,1.1vw,16px)}.chat{position:absolute;z-index:2;right:2%;bottom:11%;width:min(31%,270px);height:42%;min-width:185px;display:flex;flex-direction:column;background:#fff1cced;border:3px solid #9b4e25;box-shadow:4px 4px 0 #8b4b2a;font-size:clamp(10px,1vw,14px)}.chat[hidden]{display:none}.chathead{background:#f5ad4c;color:#6d301a;border-bottom:3px solid #b4602b;padding:7px 9px;font-weight:bold}.connection{display:flex;align-items:center;gap:6px;font-size:.8em;font-weight:normal;margin-top:3px}.connection i{width:7px;height:7px;background:#d09040;border-radius:50%}.connection.ok i{background:#68a258}.connection.bad i{background:#b84e3d}.messages{flex:1;overflow-y:auto;min-height:0;padding:7px;display:flex;flex-direction:column;gap:7px}.system{color:#9b7951;text-align:center;font-size:.85em}.message{display:flex;gap:6px}.avatar{width:16px;height:14px;flex:none;background:#a4bc74;border:2px solid #6f9254}.mine .avatar{background:#ef9a5c;border-color:#bc612d}.messagebody{min-width:0}.meta{display:flex;gap:5px}.meta strong{overflow-wrap:anywhere}.meta time{font-size:.8em;color:#a0805b}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff9e5;border:1px solid #e7c58d;padding:4px 6px;margin-top:2px}.mine .bubble{background:#ffe5ae}.chatbottom{padding:6px;border-top:2px solid #e4be80;background:#ffe6ad}.namefield{display:flex;align-items:center;gap:4px;font-size:.85em;margin-bottom:4px}.namefield input{width:100%;min-width:0}.sendrow{display:flex;gap:4px}.sendrow input{flex:1;min-width:0}.chat input{font:inherit;border:1px solid #d59a51;padding:5px;color:#65381f;background:#fffaf0}.chat button{font:inherit;background:#ed9d39;border:1px solid #a95725;color:#623416;font-weight:bold;padding:3px 7px}.chat button:disabled{opacity:.55}.chatfoot{position:absolute;left:2%;bottom:2%;font-weight:bold;color:#80411f;text-shadow:1px 1px #ffe9aa;font-size:clamp(10px,1vw,14px)}@media(max-width:550px){.chat{width:50%;height:58%;bottom:14%;min-width:0}.chat-toggle{padding:5px 8px}.chathead{padding:4px 6px}.messages{padding:4px;gap:4px}.chatbottom{padding:4px}.title{border-width:2px}}
-</style></head><body><main class="screen"><canvas id="scene" width="640" height="360" aria-label="따스한 노란색 레슬링 경기장에서 권투 장갑을 낀 슬라임 두 마리가 관중 앞에서 마주 보는 픽셀 아트"></canvas><div class="title">SLIME RUMBLE<small>WELCOME TO THE WRESTLING RING!</small></div><div class="chatfoot">★ 말랑말랑 챔피언십 ★</div><button type="button" class="chat-toggle" id="chat-toggle" aria-expanded="true" aria-controls="chat">채팅 닫기</button><aside id="chat" class="chat"><div class="chathead">관중석 채팅<div id="connection" class="connection"><i></i><span>서버에 연결하는 중...</span></div></div><div id="messages" class="messages" aria-live="polite"><div class="system">어서 와요! 응원을 남겨주세요 ★</div></div><form id="form" class="chatbottom"><label class="namefield">이름 <input id="name" maxlength="16" placeholder="슬라임 이름" autocomplete="nickname"></label><div class="sendrow"><input id="message" maxlength="150" placeholder="응원 한마디..." aria-label="메시지" autocomplete="off"><button id="send" type="submit">전송</button></div></form></aside></main><script src="app.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미니 게임</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/neodgm/neodgm-webfont@latest/neodgm/style.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+*{font-family:'Galmuri11','Galmuri9','NeoDunggeunmo','Neo둥근모','DungGeunMo','Malgun Gothic',sans-serif!important}
+body{background:#f1f5f9;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;font-family:'Malgun Gothic',sans-serif;overflow:hidden}
+/* 940x530 기준 레이아웃을 JS가 화면 크기에 맞춰 확대/축소함 */
+.main-container{display:flex;align-items:center;justify-content:center;gap:20px;padding:20px;width:940px;height:530px;flex-shrink:0;transform-origin:center center}
+.card{background:#fff;border-radius:16px;box-shadow:0 10px 25px -5px rgba(0,0,0,.08);border:1px solid #e2e8f0;padding:20px;display:flex;flex-direction:column}
+.left-card{width:320px;height:490px;flex-shrink:0;gap:8px}
+.card-image-container{width:100%;height:170px;flex:none;display:flex;align-items:center;justify-content:center}
+.card-image{width:85%;height:100%;object-fit:contain}
+.card-section{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#gameUI{justify-content:flex-start}
+.nickname-section{width:100%;display:flex;flex-direction:column;gap:6px}
+.nickname-label{font-size:14px;font-weight:600;color:#475569}
+.nickname-input{width:100%;padding:10px 12px;font-size:15px;border:1px solid #cbd5e1;border-radius:8px;outline:none;background:#f8fafc}
+.nickname-input:focus{border-color:#2563eb;background:#fff}
+#threeContainer{width:100%;flex:1;min-height:0;position:relative;border-radius:12px;overflow:hidden;background:#f8fafc}
+#threeContainer canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.game-title-badge{flex:none;font-size:13px;font-weight:bold;color:#1e293b;background:#e2e8f0;padding:4px 12px;border-radius:12px;margin-bottom:6px}
+.btn{width:100%;padding:11px;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;transition:all .2s;margin-top:6px;flex:none}
+.btn-red{background:#ef4444}.btn-red:hover{background:#dc2626}
+.btn-outline{background:#f8fafc;color:#475569;border:1px solid #cbd5e1}.btn-outline:hover{background:#f1f5f9;color:#1e293b}
+.teacher-btn-group{width:100%;display:flex;gap:8px;flex:none}
+.right-card-container{flex:1 1 0;min-width:0;height:490px;max-height:490px;display:flex;flex-direction:column}
+.right-card-container>.card{min-width:0;max-width:100%}
+.cfg-body{overflow-x:hidden}
+.right-card{width:100%;height:100%;position:relative}
+.board-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}
+.board-title{font-size:16px;font-weight:bold;color:#1e293b}
+.online-count-badge{background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;display:flex;align-items:center;gap:6px}
+.live-dot{width:8px;height:8px;background:#ef4444;border-radius:50%}
+.user-list-container{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.user-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#f8fafc;border-radius:10px;border:1px solid #f1f5f9}
+.user-info{display:flex;align-items:center;gap:10px}
+.user-avatar-mini{width:32px;height:32px;border-radius:50%;object-fit:contain;background:#fff;border:1px solid #cbd5e1}
+.user-name{font-size:14px;font-weight:600;color:#334155}
+.profile-grid-container{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding-right:4px}
+.profile-thumb-card{background:#f8fafc;border:2px solid #e2e8f0;border-radius:10px;padding:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.profile-thumb-card:hover{border-color:#2563eb;background:#eff6ff;transform:scale(1.03)}
+.profile-thumb-img{width:100%;height:65px;object-fit:contain}
+
+[hidden]{display:none!important}.color-row,#swatches{display:flex;align-items:center;gap:8px;margin:6px 0}.color-row input{cursor:pointer}.color-dot{width:25px;height:25px;border:2px solid #cbd5e1;border-radius:50%}#swatches{flex-wrap:wrap;margin-bottom:12px}.profile-thumb-card{flex-direction:column;gap:4px;font-size:12px;color:#334155}.profile-thumb-card[aria-pressed=true],.color-dot[aria-pressed=true]{border-color:#2563eb}.profile-thumb-img{height:48px}.card-image{cursor:pointer}a.btn{text-align:center;text-decoration:none}.profile-grid-container{align-content:start}#profilePickerUI{min-height:0}#profilePickerUI .board-header{flex:none}.empty-state{font-size:14px;color:#64748b}
+@media(max-width:650px) and (orientation:portrait){body{height:auto;overflow:auto;display:block}.main-container{width:100%;height:auto;display:grid;gap:10px;padding:10px;transform:none!important}.left-card{width:100%;height:auto}.card-image-container{height:115px}.right-card-container{height:52vh}}
+</style></head><body><div class="main-container" id="mainContainer">
+  <div class="card left-card">
+    
+    <div class="card-image-container"><img id="cardImage" alt="캐릭터" class="card-image"></div>
+
+    <div id="normalUI" class="card-section">
+      <div class="nickname-section">
+        <label for="nickname" class="nickname-label">닉네임</label>
+        <input type="text" id="nickname" class="nickname-input" placeholder="이름" maxlength="12" autocomplete="off">
+        <button id="changeProfileBtn" class="btn btn-outline">슬라임 꾸미기</button>
+      </div>
+    </div>
+
+<a href="arena.html" id="enter" class="btn btn-red">경기장 입장</a></div>  <div class="right-card-container">
+    <div id="defaultUserListUI" class="card right-card">
+      <div class="board-header">
+        <div class="board-title">플레이어들</div>
+        <div class="online-count-badge">
+          <div class="live-dot"></div>
+          <span id="onlineCountText">0명</span>
+          
+        </div>
+      </div>
+      <div class="user-list-container" id="userListContainer"><div class="empty-state">불러오는 중...</div></div>
+
+</div>    <div id="profilePickerUI" class="card right-card" style="display:none;">
+      <div class="board-header">
+        <div class="board-title">슬라임 꾸미기</div>
+        <button id="closeProfilePickerBtn" style="border:none;background:none;cursor:pointer;font-size:13px;color:#64748b;font-weight:bold;">닫기 ✕</button>
+      </div>
+      <label class="color-row">몸 색깔 <input type="color" id="color"></label><div id="swatches"></div><div class="profile-grid-container" id="profileGrid"></div>
+    </div>
+
+</div></div><script src="slimes.js"></script><script src="connection.js"></script><script src="lobby.js"></script></body></html>
