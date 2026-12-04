@@ -16,7 +16,7 @@ body{background:#f1f5f9;width:100vw;height:100vh;display:flex;align-items:center
 .card{background:#fff;border-radius:16px;box-shadow:0 10px 25px -5px rgba(0,0,0,.08);border:1px solid #e2e8f0;padding:20px;display:flex;flex-direction:column}
 .left-card{width:320px;height:490px;flex-shrink:0;gap:8px}
 .card-image-container{width:100%;height:221px;flex:none;display:flex;align-items:center;justify-content:center}
-.card-image{width:110.5%;max-width:none;height:100%;object-fit:contain}
+.card-image{width:110.5%;max-width:none;height:100%;object-fit:contain;transform:translateY(12px)}
 .card-section{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 #gameUI{justify-content:flex-start}
 .nickname-section{width:100%;display:flex;flex-direction:column;gap:6px}
@@ -832,7 +832,7 @@ const myId = (() => {            // 새로고침해도 같은 ID를 써서 다�
 })();
 
 const Slimes = (() => {
- const hats = [{name:'류기',path:'pig.png'},{name:'료기',path:'cow.png'}];
+ const hats = [{name:'류기',path:'pig-centered.png'},{name:'료기',path:'cow.png'}];
  function clean(value) { return {hat:value?.hat === 0 ? 0 : 1,color:'#ffffff'}; }
  function saved() { try { return clean(JSON.parse(localStorage.getItem('character-v2'))); } catch { return clean(); } }
  function save(value) { try { localStorage.setItem('character-v2',JSON.stringify(clean(value))); } catch {} }
