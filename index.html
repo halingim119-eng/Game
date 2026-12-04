@@ -514,7 +514,7 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
       <div class="nickname-section">
         <label for="nickname" class="nickname-label">닉네임</label>
         <input type="text" id="nickname" class="nickname-input" placeholder="이름" maxlength="12" autocomplete="off">
-        <button id="changeProfileBtn" class="btn btn-outline">캐릭터 선택</button>
+        <button id="changeProfileBtn" class="btn btn-outline">캐릭터 꾸미기</button>
       </div>
     </div>
 
@@ -596,7 +596,7 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 
     <div id="profilePickerUI" class="card right-card" style="display:none;">
       <div class="board-header">
-        <div class="board-title">캐릭터 선택</div>
+        <div class="board-title">캐릭터 꾸미기</div>
         <button id="closeProfilePickerBtn" style="border:none;background:none;cursor:pointer;font-size:13px;color:#64748b;font-weight:bold;">닫기 ✕</button>
       </div>
       <input type="color" id="color" hidden><div id="swatches" hidden></div><div class="profile-grid-container" id="profileGrid"></div>
@@ -833,9 +833,9 @@ const myId = (() => {            // 새로고침해도 같은 ID를 써서 다�
 
 const Slimes = (() => {
  const hats = [{name:'류기',path:'pig.png'},{name:'료기',path:'cow.png'}];
- function clean(value) { return {hat:value?.hat === 1 ? 1 : 0,color:'#ffffff'}; }
- function saved() { try { return clean(JSON.parse(localStorage.getItem('character-v1'))); } catch { return clean(); } }
- function save(value) { try { localStorage.setItem('character-v1',JSON.stringify(clean(value))); } catch {} }
+ function clean(value) { return {hat:value?.hat === 0 ? 0 : 1,color:'#ffffff'}; }
+ function saved() { try { return clean(JSON.parse(localStorage.getItem('character-v2'))); } catch { return clean(); } }
+ function save(value) { try { localStorage.setItem('character-v2',JSON.stringify(clean(value))); } catch {} }
  function image(value) { return new URL(hats[clean(value).hat].path, location.href).href; }
  return {hats,clean,saved,save,image};
 })();
@@ -3178,7 +3178,7 @@ const TUT_ROWS2 = [
   ['설정', '<span class="tkb">탭</span>', '모드별 설정'],
   ['설정', '<span class="tkb">기본값으로</span>', '전부 되돌리기'],
   ['설정', '<span class="tkb">닫기</span>', '설정창 닫기'],
-  ['로비', '<span class="tkb">캐릭터 선택</span>', '프로필 고르기'],
+  ['로비', '<span class="tkb">캐릭터 꾸미기</span>', '프로필 고르기'],
   ['시상식', '<span class="tkb">로비로</span>', '시상식 끝나면'],
   ['콘솔', '/tutorial', '튜토리얼 다시']
 ];
