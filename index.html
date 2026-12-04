@@ -834,7 +834,7 @@ const myId = (() => {            // 새로고침해도 같은 ID를 써서 다�
 const Slimes = (() => {
   const hats = [{name:'류기',path:'pig-centered.png'},{name:'료기',path:'cow.png'}];
   const names = '해골 해적모|해적 안대|해적선|교차한 뼈|유령|박쥐 날개|뱀파이어 망토|악마의 뿔|로봇 안테나|날아다니는 원반|외계인 더듬이|우주 헬멧|유성|초승달|태양|무지개|번개|구름|별|고리 행성|용의 뿔|용 날개|공룡 볏|상어 지느러미|문어|해파리|게 집게|물고기 뼈|보물상자|닻|나침반|검|방패|기사 투구|마법사 모자|마법 지팡이|마법책|마법 물약|버섯|나뭇잎|꽃 화관|나비|꿀벌 더듬이|개구리 눈|고양이 귀|토끼 귀|여우 귀|너구리 가면|불꽃 왕관|얼음 왕관|눈송이|호박 유령|거미줄|거미|사탕|도넛|컵케이크|체리|별 헤드폰|게임 헤드셋|선글라스|돋보기|밴드'.split('|');
-  const assets = [...hats.map(h=>h.path),'accessories.webp'].map(src=>new Promise((resolve,reject)=>{
+  const assets = [...hats.map(h=>h.path),'isolated-accessories.webp'].map(src=>new Promise((resolve,reject)=>{
     const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
   }));
   const ready=Promise.all(assets);
@@ -857,12 +857,17 @@ const Slimes = (() => {
     const ctx=canvas.getContext('2d'),base=images[look.hat];
     const scale=Math.min(150/base.width,150/base.height);
     const w=base.width*scale,h=base.height*scale;
-    ctx.drawImage(base,(160-w)/2,160-h-3,w,h);
     const n=look.accessory, x=(n%9)*100, y=Math.floor(n/9)*100;
-    // Face pieces and side props are deliberately placed separately on each character.
-    const face=[1,47,60,61,62].includes(n), side=[2,3,5,13,16,17,19,21,27,28,29,30,31,32,35,36,37,41,50,52,53,54,55,56,57].includes(n);
-    const pos=face?(look.hat===0?[76,51,45]:[83,51,39]):side?(look.hat===0?[116,48,42]:[120,53,39]):(look.hat===0?[80,5,55]:[86,13,49]);
-    ctx.drawImage(images[2],x,y,100,100,pos[0]-pos[2]/2,pos[1],pos[2],pos[2]);
+    const placements=[[80,0,75,55,0],[58,53,39,31,0],[132,95,50,45,0],[80,111,46,40,0],[132,74,44,46,0],[80,67,150,83,1],[80,81,115,68,1],[80,0,85,53,1],[80,0,65,52,0],[132,27,50,37,0],[80,0,64,52,1],[80,22,105,100,0],[132,25,55,42,0],[132,17,43,43,0],[132,13,45,45,0],[80,0,110,57,1],[132,38,38,53,0],[132,25,52,39,0],[132,28,38,38,0],[132,20,48,45,0],[80,0,84,55,1],[80,67,150,83,1],[80,0,72,49,1],[80,0,58,47,1],[132,87,50,48,0],[132,82,45,52,0],[80,103,146,48,1],[132,104,48,36,0],[132,105,49,43,0],[132,96,46,51,0],[132,98,43,45,0],[132,75,41,67,0],[132,91,48,55,0],[80,0,85,76,0],[80,0,75,64,0],[132,70,34,63,0],[132,91,45,56,0],[132,97,44,48,0],[80,0,70,59,0],[132,10,45,43,0],[80,0,90,42,0],[132,42,46,46,0],[80,0,74,48,1],[80,0,77,47,1],[80,0,78,49,1],[80,0,70,55,1],[80,0,78,55,1],[80,52,79,43,0],[80,0,83,48,0],[80,0,82,51,0],[132,26,43,43,0],[132,94,52,51,0],[132,22,58,53,0],[132,55,46,43,0],[132,102,43,33,0],[132,101,43,39,0],[132,94,47,51,0],[132,99,43,40,0],[80,9,100,65,0],[80,9,100,65,0],[80,51,85,37,0],[100,51,39,48,0],[59,89,43,25,0]];
+    let [centerX,top,width,height,behind]=placements[n];
+    if(look.hat===1) {
+      if(top<60) top+=47;
+      centerX=Math.min(145,centerX+4);
+    }
+    const drawAccessory=()=>ctx.drawImage(images[2],x,y,100,100,centerX-width/2,top,width,height);
+    if(behind) drawAccessory();
+    ctx.drawImage(base,(160-w)/2,160-h-3,w,h);
+    if(!behind) drawAccessory();
     const result=canvas.toDataURL('image/png');cache.set(key,result);return result;
   }
   return {hats,names,ready,initialize:async()=>{images=await ready},clean,saved,save,image};
