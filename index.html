@@ -503,7 +503,7 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 .net-settings{padding:10px;border:1px solid #cbd5e1;border-radius:8px;color:#334155;font-size:12px}
 .net-settings legend{font-weight:bold;padding:0 4px}.net-settings select{padding:4px}
 .net-settings p{margin:5px 0}.net-settings button:disabled{opacity:.5}
-</style></head>
+</style><style>.character-choice{display:flex;gap:8px;margin-bottom:8px}.character-button,.random-look{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}.character-button[aria-pressed=true]{border:2px solid #ef8276;background:#fff4f1}.accessory-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;font-size:14px}.random-look{display:flex;align-items:center;gap:6px;font-size:12px}.random-look img{width:22px;height:22px;object-fit:contain}.profile-grid-container{align-content:start}.profile-thumb-card{flex-direction:column;font-size:11px}.profile-thumb-card[aria-pressed=true]{border-color:#f28070}.profile-thumb-img{height:56px}</style></head>
 <body>
 <div class="main-container" id="mainContainer">
   <div class="card left-card">
@@ -599,7 +599,7 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
         <div class="board-title">캐릭터 꾸미기</div>
         <button id="closeProfilePickerBtn" style="border:none;background:none;cursor:pointer;font-size:13px;color:#64748b;font-weight:bold;">닫기 ✕</button>
       </div>
-      <input type="color" id="color" hidden><div id="swatches" hidden></div><div class="profile-grid-container" id="profileGrid"></div>
+      <div class="character-choice" id="characterChoice"></div><div class="accessory-header"><strong>장신구</strong><button type="button" id="randomLook" class="random-look"><img src="shuffle.png" alt="">랜덤 꾸미기</button></div><div class="profile-grid-container" id="profileGrid"></div>
     </div>
 
     <div id="gameRankingUI" class="game-right-layout" style="display:none;">
@@ -832,13 +832,43 @@ const myId = (() => {            // 새로고침해도 같은 ID를 써서 다�
 })();
 
 const Slimes = (() => {
- const hats = [{name:'류기',path:'pig-centered.png'},{name:'료기',path:'cow.png'}];
- function clean(value) { return {hat:value?.hat === 0 ? 0 : 1,color:'#ffffff'}; }
- function saved() { try { return clean(JSON.parse(localStorage.getItem('character-v2'))); } catch { return clean(); } }
- function save(value) { try { localStorage.setItem('character-v2',JSON.stringify(clean(value))); } catch {} }
- function image(value) { return new URL(hats[clean(value).hat].path, location.href).href; }
- return {hats,clean,saved,save,image};
+  const hats = [{name:'류기',path:'pig-centered.png'},{name:'료기',path:'cow.png'}];
+  const names = '해골 해적모|해적 안대|해적선|교차한 뼈|유령|박쥐 날개|뱀파이어 망토|악마의 뿔|로봇 안테나|날아다니는 원반|외계인 더듬이|우주 헬멧|유성|초승달|태양|무지개|번개|구름|별|고리 행성|용의 뿔|용 날개|공룡 볏|상어 지느러미|문어|해파리|게 집게|물고기 뼈|보물상자|닻|나침반|검|방패|기사 투구|마법사 모자|마법 지팡이|마법책|마법 물약|버섯|나뭇잎|꽃 화관|나비|꿀벌 더듬이|개구리 눈|고양이 귀|토끼 귀|여우 귀|너구리 가면|불꽃 왕관|얼음 왕관|눈송이|호박 유령|거미줄|거미|사탕|도넛|컵케이크|체리|별 헤드폰|게임 헤드셋|선글라스|돋보기|밴드'.split('|');
+  const assets = [...hats.map(h=>h.path),'accessories.webp'].map(src=>new Promise((resolve,reject)=>{
+    const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
+  }));
+  const ready=Promise.all(assets);
+  let images;
+  const cache=new Map();
+  function clean(value) {
+    const index=Number(value?.accessory);
+    return {hat:value?.hat===0?0:1,accessory:Number.isInteger(index)&&index>=-1&&index<63?index:-1};
+  }
+  function saved(){
+    try { return clean(JSON.parse(localStorage.getItem('character-v3')||localStorage.getItem('character-v2'))); }
+    catch { return clean(); }
+  }
+  function save(value){try{localStorage.setItem('character-v3',JSON.stringify(clean(value)))}catch{}}
+  function image(input){
+    const look=clean(input), key=look.hat+':'+look.accessory;
+    if(look.accessory<0||!images)return new URL(hats[look.hat].path,location.href).href;
+    if(cache.has(key))return cache.get(key);
+    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=160;
+    const ctx=canvas.getContext('2d'),base=images[look.hat];
+    const scale=Math.min(150/base.width,150/base.height);
+    const w=base.width*scale,h=base.height*scale;
+    ctx.drawImage(base,(160-w)/2,160-h-3,w,h);
+    const n=look.accessory, x=(n%9)*100, y=Math.floor(n/9)*100;
+    // Face pieces and side props are deliberately placed separately on each character.
+    const face=[1,47,60,61,62].includes(n), side=[2,3,5,13,16,17,19,21,27,28,29,30,31,32,35,36,37,41,50,52,53,54,55,56,57].includes(n);
+    const pos=face?(look.hat===0?[76,51,45]:[83,51,39]):side?(look.hat===0?[116,48,42]:[120,53,39]):(look.hat===0?[80,5,55]:[86,13,49]);
+    ctx.drawImage(images[2],x,y,100,100,pos[0]-pos[2]/2,pos[1],pos[2],pos[2]);
+    const result=canvas.toDataURL('image/png');cache.set(key,result);return result;
+  }
+  return {hats,names,ready,initialize:async()=>{images=await ready},clean,saved,save,image};
 })();
+await Slimes.initialize();
+
 const SC = id => `https://media.ffycdn.net/eu/supercell/${id}.png?width=2400`;
 const characterImages = Slimes.hats.map((_, hat) => Slimes.image({hat}));
 const profileImages = characterImages;
@@ -2558,40 +2588,27 @@ $('closeProfilePickerBtn').onclick = () => { $('profilePickerUI').style.display 
 {
 const el = id => document.getElementById(id);
 let look = Slimes.saved();
-const grid = el('profileGrid');
-function refresh() {
-  selectedImage = Slimes.image(look);
-  el('cardImage').src = selectedImage;
-  el('color').value = look.color;
-  for (const button of grid.children) {
-    const hat = Number(button.dataset.hat);
-    button.firstChild.src = Slimes.image({...look,hat});
-    button.setAttribute('aria-pressed',String(hat===look.hat));
-  }
-  for(const swatch of el('swatches').children)
-    swatch.setAttribute('aria-pressed',String(swatch.dataset.color===look.color));
+const grid=el('profileGrid'),choices=el('characterChoice');
+function refresh(){
+ selectedImage=Slimes.image(look);el('cardImage').src=selectedImage;
+ for(const button of choices.children)button.setAttribute('aria-pressed',String(Number(button.dataset.hat)===look.hat));
+ for(const button of grid.children){
+  const accessory=Number(button.dataset.accessory);
+  button.querySelector('img').src=Slimes.image({...look,accessory});
+  button.setAttribute('aria-pressed',String(accessory===look.accessory));
+ }
 }
-function change(part) {
-  look = Slimes.clean({...look,...part});
-  Slimes.save(look);
-  refresh();
-  updatePresence();
-}
+function change(part){look=Slimes.clean({...look,...part});Slimes.save(look);refresh();updatePresence();}
 for(const [hat,item] of Slimes.hats.entries()){
-  const button=document.createElement('button'), pic=new Image();
-  button.className='profile-thumb-card';button.dataset.hat=hat;
-  pic.alt='';pic.className='profile-thumb-img';
-  button.append(pic,document.createTextNode(item.name));
-  button.onclick=()=>change({hat});
-  grid.append(button);
+ const button=document.createElement('button');button.className='character-button';button.dataset.hat=hat;
+ button.textContent=item.name;button.onclick=()=>change({hat});choices.append(button);
 }
-for(const [name,color] of Object.entries({민트:'#7ed6c8',복숭아:'#ffad98',레몬:'#f6d779',하늘:'#91cafa',딸기:'#ef9ec0',라임:'#b9df80',은빛:'#bdcbd5'})){
-  const b=document.createElement('button');
-  b.title=name;b.setAttribute('aria-label', name);b.className='color-dot';
-  b.style.backgroundColor=color;b.dataset.color=color;b.onclick=()=>change({color});
-  el('swatches').append(b);
+for(const [index,name] of [[-1,'장신구 벗기'],...Slimes.names.map((name,index)=>[index,name])]){
+ const button=document.createElement('button'),pic=new Image();button.className='profile-thumb-card';
+ button.dataset.accessory=index;pic.className='profile-thumb-img';pic.alt='';
+ button.append(pic,document.createTextNode(name));button.onclick=()=>change({accessory:index});grid.append(button);
 }
-el('color').oninput=e=>change({color:e.target.value});
+el('randomLook').onclick=()=>change({accessory:Math.floor(Math.random()*Slimes.names.length)});
 refresh();
 }
 $('rankingList').onclick = e => { if (gameMode === 'bomb') { const b = e.target.closest('[data-bomb]'); if (b) bombGive(b.dataset.bomb); return; }
