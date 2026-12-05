@@ -686,7 +686,7 @@ function cloudTransport(endpoint, serverId, publicKey) {
   function enqueue(channel, event, payload) {
     // A pending snapshot supersedes only earlier unsent snapshots of the same kind.
     // Keep the newest snapshot at its actual position relative to discrete actions.
-    if (event === 'state' || event === 'fakes') {
+    if (event === 'state' || event === 'fakes' || event === 'fight_state') {
       const prior = outbox.findIndex(item => item[0] === channel && item[1] === event);
       if (prior >= 0) outbox.splice(prior, 1);
     }
@@ -3550,13 +3550,17 @@ function drawFight(){
       const bar=document.createElement('div');bar.className='fighter-health';bar.innerHTML='<i></i>';
       card.append(picture,title,bar);arena.append(card);
     }
-    card.style.left=(p.x*100)+'%';card.classList.toggle('right',p.side==='right');
+    if(!Number.isFinite(p.displayX))p.displayX=p.x;
+    if(p.id===myId)p.displayX=p.x;
+    else p.displayX+=(p.x-p.displayX)*Math.min(1,Math.max(0,((performance.now()-(p.drawAt||performance.now()))/1000)*12));
+    p.drawAt=performance.now();
+    card.style.left=(p.displayX*100)+'%';card.classList.toggle('right',p.side==='right');
     card.classList.toggle('guard',p.guardUntil>now);
     const img=card.querySelector('img');
     const skill=p.skillUntil>now?p.skill:'';
     const pose=skill ? (p.character===0 ? 'pig' : 'cow') : '';
     // Skill sprites use the selected character identity, while the idle image retains the chosen accessory.
-    const wanted=pose ? 'skill-'+pose+'-'+skill+'.webp' : p.avatar;
+    const wanted=pose ? 'expressive-'+pose+'-'+skill+'.webp' : p.avatar;
     if(img.getAttribute('src')!==wanted)img.src=wanted;
     card.querySelector('.fighter-name').textContent=p.name+(p.id===myId?' (나)':'');
     card.querySelector('.fighter-health i').style.width=Math.max(0,p.hp)+'%';
@@ -3583,31 +3587,41 @@ function fightReceive(data) {
   if(Number.isFinite(data.hp))p.hp=Math.max(0,Math.min(100,data.hp));
   p.guardUntil=Number(data.guardUntil)||0;
   p.skill=['q','e','r'].includes(data.skill)?data.skill:'';
-  p.skillUntil=Number(data.skillUntil)||0;
+  const until=Number(data.skillUntil)||0;
+  if(p.skill && until>Date.now()-1000) p.skillUntil=Math.max(until,Date.now()+250);
+  else p.skillUntil=0;
 }
 function fightAttack(data) {
   if(!data||data.session!==fight.session||typeof data.eventId!=='string'||fight.effects.has(data.eventId))return;
   fight.effects.add(data.eventId);if(fight.effects.size>200)fight.effects.delete(fight.effects.values().next().value);
   const attacker=fight.players.get(data.id),me=fight.players.get(myId);
   if(!attacker||!me||attacker.side===me.side||me.hp<=0)return;
-  if(Math.abs(me.x-Number(data.x))>.22||me.guardUntil>Date.now())return;
+  if(!Number.isFinite(data.x)||Math.abs(me.x-data.x)>.27)return;
+  if(me.guardUntil>Date.now()){$('fightNotice').textContent='방어 성공!';return;}
   me.hp=Math.max(0,me.hp-20);
   const push=me.side==='left'?-.035:.035;
   me.x=Math.max(me.side==='left'?.04:.56,Math.min(me.side==='left'?.44:.96,me.x+push));
-  if(me.hp===0)$('fightNotice').textContent='이번 대결에서 쓰러졌어요';
+  $('fightNotice').textContent=me.hp===0?'이번 대결에서 쓰러졌어요':'공격을 맞았어요!';
   sendFightState();
 }
 function fightUse(key){
   const p=fight.players.get(myId),now=performance.now();
   if(!p||!fight.session||p.hp<=0||now<fight.cooldowns[key])return;
   const cooldown={q:1200,e:4000,r:6000};fight.cooldowns[key]=now+cooldown[key];
-  p.skill=key;p.skillUntil=Date.now()+550;
+  p.skill=key;p.skillUntil=Date.now()+(key==='r'?1500:700);
   if(key==='r')p.guardUntil=Date.now()+1500;
   if(key==='e'){
-    p.x+=p.side==='left'?.10:-.10;
+    const direction=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
+    p.x+=(direction || (p.side==='left'?1:-1))*.10;
     p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x));
   }
-  if(key==='q')fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,eventId:myId+'_'+(++fight.idSeq)});
+  if(key==='q'){
+    const nearby=[...fight.players.values()].some(other=>other.side!==p.side&&other.hp>0&&Math.abs(other.x-p.x)<=.27);
+    $('fightNotice').textContent=nearby?'밀치기!':'상대에게 더 가까이 가야 해요';
+    fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,eventId:myId+'_'+(++fight.idSeq)});
+  }
+  if(key==='r')$('fightNotice').textContent='방어 중!';
+  if(key==='e')$('fightNotice').textContent='돌진!';
   sendFightState();
 }
 function fightTick(now){
@@ -3617,7 +3631,7 @@ function fightTick(now){
   if(p&&p.hp>0){
     const dir=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
     if(dir)p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x+dir*dt*.22));
-    if(now-fight.sent>350){fight.sent=now;sendFightState();}
+    if(now-fight.sent>(backend==='supabase'?100:200)){fight.sent=now;sendFightState();}
   }
   if(isTeacher&&now-fight.sendTimer>3000){fight.sendTimer=now;fightSend('fight_start',{session:fight.session,ids:fight.ids});}
   drawFight();fight.frame=requestAnimationFrame(fightTick);
