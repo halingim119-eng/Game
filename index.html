@@ -525,7 +525,14 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 iframe[title="Powered by Netlify"],
 iframe[title="Netlify Drawer"] { display: none !important; }
 </style>
-</head>
+<style>
+.fighter{isolation:isolate}
+.fighter::after,.fighter::before{content:"";position:absolute;pointer-events:none;opacity:0}
+.fighter.attacking::after{opacity:1;right:-18%;top:24%;width:42%;height:32%;border-right:5px solid #ffb25b;border-top:3px solid #ffe2a0;border-radius:50%;transform:rotate(25deg);filter:drop-shadow(0 0 5px #ffc78d)}
+.fighter.right.attacking::after{right:auto;left:-18%;transform:scaleX(-1) rotate(25deg)}
+.fighter.hit::before{opacity:1;inset:8% 10% 24%;z-index:2;border-radius:50%;background:radial-gradient(circle,#fff9 0%,#ff938a88 42%,transparent 70%);animation:hitFlash .45s ease-out forwards}
+@keyframes hitFlash{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.2);opacity:0}}
+</style></head>
 <body>
 <div class="main-container" id="mainContainer">
   <div class="card left-card">
@@ -3531,18 +3538,18 @@ setInterval(() => { if (infoOn && Date.now() >= infoAt) infoShow(infoI + 1); }, 
 }
 const fight = {
   session:0, ids:[], players:new Map(), lastSeen:new Map(), lastEnd:0,
-  held:new Set(), cooldowns:{q:0,e:0,r:0}, frame:0, prev:0, sent:0, idSeq:0,
+  held:new Set(), cooldowns:{q:0}, frame:0, prev:0, sent:0, idSeq:0,
   effects:new Set(), sendTimer:0
 };
 const fightPanel=document.createElement('section');
 fightPanel.id='fightPanel';
 fightPanel.hidden=true;
-fightPanel.innerHTML='<div class="fight-heading"><span id="fightTitle">대결</span><button id="fightEnd" type="button">종료</button></div><div id="fightArena"><div class="fight-line"></div><div class="fight-floor"></div></div><div id="fightNotice" aria-live="polite"></div><div class="fight-actions"><button data-key="q">Q 밀치기</button><button data-key="e">E 돌진</button><button data-key="r">R 방어</button></div>';
+fightPanel.innerHTML='<div class="fight-heading"><span id="fightTitle">대결</span><button id="fightEnd" type="button">종료</button></div><div id="fightArena"><div class="fight-floor"></div></div><div id="fightNotice" aria-live="polite"></div><div class="fight-actions"><button data-key="q">Q 공격하기</button></div>';
 document.querySelector('.right-card-container').append(fightPanel);
 const arena=$('fightArena');
 const skillHelp=document.createElement('section');
 skillHelp.className='skill-help';
-skillHelp.innerHTML='<strong>스킬 설명</strong><p><b>A · D</b> 좌우로 이동</p><p><b>Q</b> 가까운 상대를 밀쳐요 · 1.2초</p><p><b>E</b> 앞으로 빠르게 이동해요 · 4초</p><p><b>R</b> 1.5초 동안 공격을 막아요 · 6초</p>';
+skillHelp.innerHTML='<strong>조작 방법</strong><p><b>A · D</b> 좌우로 이동</p><p><b>Q</b> 가까운 상대 공격하기 · 1.2초</p>';
 document.querySelector('.right-card-container').append(skillHelp);
 
 function fightSend(event,payload) {
@@ -3558,7 +3565,7 @@ function fightStart(data) {
   if(!data || !Array.isArray(data.ids)||data.ids.length<2||data.ids.length>3||data.ids.some(id=>typeof id!=='string'))return;
   if(data.session<=fight.lastEnd||data.session===fight.session)return;
   fight.session=data.session;fight.ids=data.ids;fight.players.clear();fight.effects.clear();
-  fight.cooldowns={q:0,e:0,r:0};
+  fight.cooldowns={q:0};
   data.ids.forEach((id,i)=>{
     const source=activeUsers.find(u=>u.id===id);
     fight.players.set(id,{id,side:i%2===0?'left':'right',x:i===0?.22:i===1?.78:.38,
@@ -3567,7 +3574,7 @@ function fightStart(data) {
   });
   fight.lastSeen.clear();fight.prev=0;fight.sent=0;
   showFight();
-  $('fightNotice').textContent=fight.ids.includes(myId)?'A · D 이동   Q · E · R 스킬':'관전 중';
+  $('fightNotice').textContent=fight.ids.includes(myId)?'A · D 이동   Q 공격하기':'관전 중';
   drawFight();cancelAnimationFrame(fight.frame);fight.frame=requestAnimationFrame(fightTick);
 }
 function fightStop(session){
@@ -3593,13 +3600,13 @@ function drawFight(){
     if(p.id===myId)p.displayX=p.x;
     else p.displayX+=(p.x-p.displayX)*Math.min(1,Math.max(0,((performance.now()-(p.drawAt||performance.now()))/1000)*12));
     p.drawAt=performance.now();
-    card.style.left=(p.displayX*100)+'%';card.classList.toggle('right',p.side==='right');
-    card.classList.toggle('guard',p.guardUntil>now);
+    card.style.left=(p.displayX*100)+'%';
+    const opponent=[...fight.players.values()].filter(other=>other.side!==p.side&&other.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
+    card.classList.toggle('right',opponent?p.x>opponent.x:p.side==='right');
+    card.classList.toggle('attacking',p.attackUntil>now);
+    card.classList.toggle('hit',p.hitUntil>now);
     const img=card.querySelector('img');
-    const skill=p.skillUntil>now?p.skill:'';
-    const pose=skill ? (p.character===0 ? 'pig' : 'cow') : '';
-    // Skill sprites use the selected character identity, while the idle image retains the chosen accessory.
-    const wanted=pose ? 'expressive-'+pose+'-'+skill+'.webp' : p.avatar;
+    const wanted=p.avatar;
     if(img.getAttribute('src')!==wanted)img.src=wanted;
     card.querySelector('.fighter-name').textContent=p.name+(p.id===myId?' (나)':'');
     card.querySelector('.fighter-health i').style.width=Math.max(0,p.hp)+'%';
@@ -3609,58 +3616,46 @@ function drawFight(){
   for(const button of fightPanel.querySelectorAll('[data-key]')){
     const ms=Math.max(0,fight.cooldowns[button.dataset.key]-performance.now());
     button.disabled=!fight.players.has(myId)||ms>0;
-    const labels={q:'Q 밀치기',e:'E 돌진',r:'R 방어'};
+    const labels={q:'Q 공격하기'};
     button.textContent=labels[button.dataset.key]+(ms?' '+(ms/1000).toFixed(1)+'초':'');
   }
 }
 function sendFightState(){
   const p=fight.players.get(myId);if(!p||!fight.session)return;
-  fightSend('fight_state',{session:fight.session,id:myId,x:p.x,hp:p.hp,guardUntil:p.guardUntil,skill:p.skill,skillUntil:p.skillUntil,seq:++fight.idSeq});
+  fightSend('fight_state',{session:fight.session,id:myId,x:p.x,hp:p.hp,hitUntil:p.hitUntil||0,seq:++fight.idSeq});
 }
 function fightReceive(data) {
   if(!data||data.session!==fight.session||!fight.players.has(data.id)||data.id===myId)return;
   const seq=Number(data.seq)||0;if(seq<=(fight.lastSeen.get(data.id)||0))return;
   fight.lastSeen.set(data.id,seq);
   const p=fight.players.get(data.id);
-  if(Number.isFinite(data.x))p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,data.x));
+  if(Number.isFinite(data.x))p.x=Math.max(.04,Math.min(.96,data.x));
   if(Number.isFinite(data.hp))p.hp=Math.max(0,Math.min(100,data.hp));
-  p.guardUntil=Number(data.guardUntil)||0;
-  p.skill=['q','e','r'].includes(data.skill)?data.skill:'';
-  const until=Number(data.skillUntil)||0;
-  if(p.skill && until>Date.now()-1000) p.skillUntil=Math.max(until,Date.now()+250);
-  else p.skillUntil=0;
+  if(Number.isFinite(data.hitUntil) && data.hitUntil>Date.now()) p.hitUntil=Math.min(data.hitUntil,Date.now()+600);
 }
 function fightAttack(data) {
   if(!data||data.session!==fight.session||typeof data.eventId!=='string'||fight.effects.has(data.eventId))return;
   fight.effects.add(data.eventId);if(fight.effects.size>200)fight.effects.delete(fight.effects.values().next().value);
   const attacker=fight.players.get(data.id),me=fight.players.get(myId);
-  if(!attacker||!me||attacker.side===me.side||me.hp<=0)return;
+  if(!attacker)return;
+  attacker.attackUntil=Date.now()+380;
+  if(!me||attacker.side===me.side||me.hp<=0)return;
   if(!Number.isFinite(data.x)||Math.abs(me.x-data.x)>.27)return;
-  if(me.guardUntil>Date.now()){$('fightNotice').textContent='방어 성공!';return;}
   me.hp=Math.max(0,me.hp-20);
-  const push=me.side==='left'?-.035:.035;
-  me.x=Math.max(me.side==='left'?.04:.56,Math.min(me.side==='left'?.44:.96,me.x+push));
+  me.hitUntil=Date.now()+450;
+  const push=me.x<data.x?-.035:.035;
+  me.x=Math.max(.04,Math.min(.96,me.x+push));
   $('fightNotice').textContent=me.hp===0?'이번 대결에서 쓰러졌어요':'공격을 맞았어요!';
   sendFightState();
 }
 function fightUse(key){
   const p=fight.players.get(myId),now=performance.now();
-  if(!p||!fight.session||p.hp<=0||now<fight.cooldowns[key])return;
-  const cooldown={q:1200,e:4000,r:6000};fight.cooldowns[key]=now+cooldown[key];
-  p.skill=key;p.skillUntil=Date.now()+(key==='r'?1500:700);
-  if(key==='r')p.guardUntil=Date.now()+1500;
-  if(key==='e'){
-    const direction=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
-    p.x+=(direction || (p.side==='left'?1:-1))*.10;
-    p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x));
-  }
-  if(key==='q'){
-    const nearby=[...fight.players.values()].some(other=>other.side!==p.side&&other.hp>0&&Math.abs(other.x-p.x)<=.27);
-    $('fightNotice').textContent=nearby?'밀치기!':'상대에게 더 가까이 가야 해요';
-    fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,eventId:myId+'_'+(++fight.idSeq)});
-  }
-  if(key==='r')$('fightNotice').textContent='방어 중!';
-  if(key==='e')$('fightNotice').textContent='돌진!';
+  if(key!=='q'||!p||!fight.session||p.hp<=0||now<fight.cooldowns.q)return;
+  fight.cooldowns.q=now+1200;
+  p.attackUntil=Date.now()+380;
+  const nearby=[...fight.players.values()].some(other=>other.side!==p.side&&other.hp>0&&Math.abs(other.x-p.x)<=.27);
+  $('fightNotice').textContent=nearby?'공격!':'상대에게 더 가까이 가야 해요';
+  fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,eventId:myId+'_'+(++fight.idSeq)});
   sendFightState();
 }
 function fightTick(now){
@@ -3669,7 +3664,7 @@ function fightTick(now){
   const p=fight.players.get(myId);
   if(p&&p.hp>0){
     const dir=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
-    if(dir)p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x+dir*dt*.22));
+    if(dir)p.x=Math.max(.04,Math.min(.96,p.x+dir*dt*.22));
     if(now-fight.sent>(backend==='supabase'?100:200)){fight.sent=now;sendFightState();}
   }
   if(isTeacher&&now-fight.sendTimer>3000){fight.sendTimer=now;fightSend('fight_start',{session:fight.session,ids:fight.ids});}
@@ -3677,7 +3672,7 @@ function fightTick(now){
 }
 window.addEventListener('keydown',e=>{
   if(!fight.session||e.target.matches('input,textarea,[contenteditable="true"]'))return;
-  const key=e.key.toLowerCase();if(!['a','d','q','e','r'].includes(key))return;
+  const key=e.key.toLowerCase();if(!['a','d','q'].includes(key))return;
   e.preventDefault();if(key==='a'||key==='d')fight.held.add(key);
   else if(!e.repeat)fightUse(key);
 });
