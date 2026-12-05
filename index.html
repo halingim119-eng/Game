@@ -496,6 +496,14 @@ body.bshake{animation:shk .08s linear 14}
 .inf-cell img{width:28px;height:28px;object-fit:contain;flex:none}
 .inf-cell b{display:block;font-size:10.5px;color:#1e293b}
 .inf-cell span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:8.5px;line-height:1.25;color:#64748b;word-break:keep-all}
+
+#mathCards:not([hidden]){inset:auto 10px 10px;height:126px;padding:5px;gap:4px}
+#mathCards .math-card{padding:5px;gap:2px;overflow:hidden}#mathCards .math-card strong{font-size:11px}#mathCards .math-card span,#mathCards .math-card small{font-size:9px;line-height:1.25}
+#specialPanel[hidden],#specialAnswerBox[hidden],#specialCommandBox[hidden],#specialList[hidden],#fightJump[hidden]{display:none!important}
+#specialPanel{position:absolute;inset:5px;z-index:36;background:rgba(255,252,247,.97);border:1px solid #ead8c5;border-radius:12px;padding:8px;overflow:auto;color:#5b4031}
+.special-card{display:flex;flex-direction:column;gap:4px;height:100%;font-size:11px}.special-top{display:flex;justify-content:space-between;font-size:13px}.special-player{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:bold}.special-player img{width:60px;height:60px;object-fit:contain}.solved #specialAvatar{filter:drop-shadow(0 0 9px #ffd466);animation:specialGlow 1s ease-in-out infinite alternate}@keyframes specialGlow{to{filter:drop-shadow(0 0 16px #f4a956)}}
+.special-problem{display:flex;align-items:center;gap:4px;min-height:65px}.special-problem canvas{width:80px;height:60px;flex:none}.special-problem p{margin:0;line-height:1.35}.special-card input{min-width:0;flex:1;padding:4px;border:1px solid #d9c6b5;border-radius:6px}.special-card button{border:1px solid #d7bca5;border-radius:6px;background:#fff8ef;color:#604235;padding:4px 7px;cursor:pointer;font:inherit}#specialAnswerBox,#specialCommandBox{display:flex;gap:4px;align-items:center}#specialStatus{min-height:14px;margin:0;color:#bd6b50}#specialListToggle{align-self:flex-start}#specialList{min-height:0;flex:1}#specialCommandRows{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px}#specialCommandRows div{display:flex;gap:4px;justify-content:space-between;border-bottom:1px solid #f1e6db;font-size:10px;white-space:nowrap}#specialCommandRows span{color:#8b786a}.special-pages{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:3px}.fighter-cloud{display:none;position:absolute;left:0;right:0;top:5px;font-size:80px;color:#eff6f7;text-shadow:0 1px 4px #95adb4;line-height:1}.fighter.clouded .fighter-cloud{display:block}.fighter.clouded img{opacity:.12}
+
 </style>
 <style>.color-row,#swatches{display:flex;align-items:center;gap:8px;margin:6px 0}.color-row input{cursor:pointer}.color-dot{width:25px;height:25px;border:2px solid #cbd5e1;border-radius:50%}#swatches{flex-wrap:wrap;margin-bottom:12px}.profile-thumb-card{flex-direction:column;gap:4px;font-size:12px;color:#334155}.profile-thumb-card[aria-pressed=true],.color-dot[aria-pressed=true]{border-color:#2563eb}.profile-thumb-img{height:48px}.card-image{cursor:pointer}a.btn{text-align:center;text-decoration:none}.profile-grid-container{align-content:start}</style>
 <style>
@@ -1693,6 +1701,9 @@ async function connect() {
   ch.on('broadcast', {event:'pi_tally'}, ({payload}) => onVoteTally(payload));
   ch.on('broadcast', {event:'math_card'}, ({payload}) => receiveCard(payload));
   ch.on('broadcast', {event:'math_score'}, ({payload}) => receiveScore(payload));
+  ch.on('broadcast', {event:'special_start'}, ({payload}) => openSpecial(payload));
+  ch.on('broadcast', {event:'special_solved'}, ({payload}) => markSpecialSolved(payload));
+  ch.on('broadcast', {event:'special_apply'}, ({payload}) => applySpecial(payload));
   ch.on('broadcast', {event:'fight_start'}, ({payload}) => fightStart(payload));
   ch.on('broadcast', {event:'fight_state'}, ({payload}) => fightReceive(payload));
   ch.on('broadcast', {event:'fight_hit'}, ({payload}) => fightAttack(payload));
@@ -3687,11 +3698,13 @@ function drawCircleDiagram(problem){
 }
 function newMathProblem(){
   if(!fight.session||!mathGame.team)return;
-  if(!mathGame.problemBag?.length){
-    mathGame.problemBag=problemTypes.flatMap((type,kind)=>Array.from({length:type.max},(_,index)=>({kind,n:index+1})));
-    for(let i=mathGame.problemBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mathGame.problemBag[i],mathGame.problemBag[j]]=[mathGame.problemBag[j],mathGame.problemBag[i]];}
-  }
-  const {kind,n}=mathGame.problemBag.pop();
+  const groups=[[0,1,5,9,10,13,14,15,16,18],[2,3,4,8,11,12,17],[6],[7]];
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  mathGame.groupBags??=[[],[],[],[]];
+  if(!mathGame.groupOrder?.length)mathGame.groupOrder=shuffle([0,1,2,3]);
+  const group=mathGame.groupOrder.pop();
+  if(!mathGame.groupBags[group].length)mathGame.groupBags[group]=shuffle(groups[group].flatMap(kind=>Array.from({length:problemTypes[kind].max},(_,index)=>({kind,n:index+1}))));
+  const {kind,n}=mathGame.groupBags[group].pop();
   const p=makeCircleProblem(fight.difficulty,kind,n);mathGame.problem=p;mathGame.problemCounter++;
   $('mathQuestion').textContent=p.question;
   $('mathUnit').textContent=p.unit;$('mathAnswer').value='';$('mathFeedback').textContent='';
@@ -3793,10 +3806,10 @@ function receiveCard(data){
 }
 function updateCardEffects(p,now){
  if(!p.mods)return;
- if(p.mods.health&&p.mods.health<=now){p.hp=Math.min(100,p.hp);delete p.mods.health;}
+ if(p.mods.health&&p.mods.health<=now){p.hp=Math.min(100+commandLevel(p,'health',now)*6,p.hp);delete p.mods.health;}
  if(!p.tickAt)p.tickAt=now+1000;
  if(now>=p.tickAt){
-   if(p.mods.regen>now)p.hp=Math.min(p.mods.health>now?130:100,p.hp+3);
+   if(p.mods.regen>now)p.hp=Math.min(Math.max(p.mods.health>now?130:100,100+commandLevel(p,'health',now)*6),p.hp+3);
    if(p.mods.poison>now)p.hp=Math.max(0,p.hp-2);
    p.tickAt=now+1000;
  }
@@ -3873,6 +3886,161 @@ function beginPiVote(){
  const replay=setInterval(()=>{if(!mathGame.vote||mathGame.vote.session!==data.session||Date.now()>=data.end){clearInterval(replay);return;}fightSend('pi_vote',data);},1500);
 }
 
+const commandCatalog = [{"id":1,"name":"빠른걸음","description":"이동 속도 증가","type":"speed","kind":"buff","level":1},{"id":2,"name":"가벼운발","description":"이동 속도 증가","type":"speed","kind":"buff","level":2},{"id":3,"name":"바람걸음","description":"이동 속도 증가","type":"speed","kind":"buff","level":3},{"id":4,"name":"질주","description":"이동 속도 증가","type":"speed","kind":"buff","level":4},{"id":5,"name":"번개걸음","description":"이동 속도 증가","type":"speed","kind":"buff","level":5},{"id":6,"name":"느린걸음","description":"이동 속도 감소","type":"slow","kind":"debuff","level":1},{"id":7,"name":"무거운발","description":"이동 속도 감소","type":"slow","kind":"debuff","level":2},{"id":8,"name":"진흙길","description":"이동 속도 감소","type":"slow","kind":"debuff","level":3},{"id":9,"name":"느림보","description":"이동 속도 감소","type":"slow","kind":"debuff","level":4},{"id":10,"name":"거북걸음","description":"이동 속도 감소","type":"slow","kind":"debuff","level":5},{"id":11,"name":"힘내기","description":"공격 피해 증가","type":"power","kind":"buff","level":1},{"id":12,"name":"강한주먹","description":"공격 피해 증가","type":"power","kind":"buff","level":2},{"id":13,"name":"힘자랑","description":"공격 피해 증가","type":"power","kind":"buff","level":3},{"id":14,"name":"강타","description":"공격 피해 증가","type":"power","kind":"buff","level":4},{"id":15,"name":"번개주먹","description":"공격 피해 증가","type":"power","kind":"buff","level":5},{"id":16,"name":"힘빼기","description":"공격 피해 감소","type":"weak","kind":"debuff","level":1},{"id":17,"name":"약한주먹","description":"공격 피해 감소","type":"weak","kind":"debuff","level":2},{"id":18,"name":"힘빠짐","description":"공격 피해 감소","type":"weak","kind":"debuff","level":3},{"id":19,"name":"솜주먹","description":"공격 피해 감소","type":"weak","kind":"debuff","level":4},{"id":20,"name":"종이주먹","description":"공격 피해 감소","type":"weak","kind":"debuff","level":5},{"id":21,"name":"보호막","description":"받는 피해 감소","type":"guard","kind":"buff","level":1},{"id":22,"name":"튼튼갑옷","description":"받는 피해 감소","type":"guard","kind":"buff","level":2},{"id":23,"name":"단단해져","description":"받는 피해 감소","type":"guard","kind":"buff","level":3},{"id":24,"name":"철벽","description":"받는 피해 감소","type":"guard","kind":"buff","level":4},{"id":25,"name":"돌방패","description":"받는 피해 감소","type":"guard","kind":"buff","level":5},{"id":26,"name":"방어약화","description":"받는 피해 증가","type":"fragile","kind":"debuff","level":1},{"id":27,"name":"금간갑옷","description":"받는 피해 증가","type":"fragile","kind":"debuff","level":2},{"id":28,"name":"빈틈","description":"받는 피해 증가","type":"fragile","kind":"debuff","level":3},{"id":29,"name":"유리갑옷","description":"받는 피해 증가","type":"fragile","kind":"debuff","level":4},{"id":30,"name":"무른방패","description":"받는 피해 증가","type":"fragile","kind":"debuff","level":5},{"id":31,"name":"새싹회복","description":"체력을 조금 회복","type":"regen","kind":"buff","level":1},{"id":32,"name":"조금회복","description":"체력을 조금 회복","type":"regen","kind":"buff","level":2},{"id":33,"name":"천천히회복","description":"체력을 조금 회복","type":"regen","kind":"buff","level":3},{"id":34,"name":"생기회복","description":"체력을 조금 회복","type":"regen","kind":"buff","level":4},{"id":35,"name":"회복물결","description":"체력을 조금 회복","type":"regen","kind":"buff","level":5},{"id":36,"name":"따끔따끔","description":"조금씩 체력 감소","type":"poison","kind":"debuff","level":1},{"id":37,"name":"약한독","description":"조금씩 체력 감소","type":"poison","kind":"debuff","level":2},{"id":38,"name":"독안개","description":"조금씩 체력 감소","type":"poison","kind":"debuff","level":3},{"id":39,"name":"독버섯","description":"조금씩 체력 감소","type":"poison","kind":"debuff","level":4},{"id":40,"name":"독구름","description":"조금씩 체력 감소","type":"poison","kind":"debuff","level":5},{"id":41,"name":"체력조금","description":"최대 체력 증가","type":"health","kind":"buff","level":1},{"id":42,"name":"체력충전","description":"최대 체력 증가","type":"health","kind":"buff","level":2},{"id":43,"name":"든든체력","description":"최대 체력 증가","type":"health","kind":"buff","level":3},{"id":44,"name":"튼튼체력","description":"최대 체력 증가","type":"health","kind":"buff","level":4},{"id":45,"name":"넘치는체력","description":"최대 체력 증가","type":"health","kind":"buff","level":5},{"id":46,"name":"빠른공격","description":"공격 대기 감소","type":"haste","kind":"buff","level":1},{"id":47,"name":"연속공격","description":"공격 대기 감소","type":"haste","kind":"buff","level":2},{"id":48,"name":"민첩한손","description":"공격 대기 감소","type":"haste","kind":"buff","level":3},{"id":49,"name":"번개공격","description":"공격 대기 감소","type":"haste","kind":"buff","level":4},{"id":50,"name":"폭풍공격","description":"공격 대기 감소","type":"haste","kind":"buff","level":5},{"id":51,"name":"느린공격","description":"공격 대기 증가","type":"delay","kind":"debuff","level":1},{"id":52,"name":"무거운손","description":"공격 대기 증가","type":"delay","kind":"debuff","level":2},{"id":53,"name":"굼뜬손","description":"공격 대기 증가","type":"delay","kind":"debuff","level":3},{"id":54,"name":"더딘공격","description":"공격 대기 증가","type":"delay","kind":"debuff","level":4},{"id":55,"name":"지친손","description":"공격 대기 증가","type":"delay","kind":"debuff","level":5},{"id":56,"name":"멈춰","description":"잠깐 움직임 멈춤","type":"tired","kind":"debuff","level":1},{"id":57,"name":"얼음발","description":"잠깐 움직임 멈춤","type":"tired","kind":"debuff","level":2},{"id":58,"name":"잠깐정지","description":"잠깐 움직임 멈춤","type":"tired","kind":"debuff","level":3},{"id":59,"name":"꽁꽁","description":"잠깐 움직임 멈춤","type":"tired","kind":"debuff","level":4},{"id":60,"name":"꼼짝마","description":"잠깐 움직임 멈춤","type":"tired","kind":"debuff","level":5},{"id":61,"name":"날기","description":"점프할 수 있음","type":"fly","kind":"buff","level":1},{"id":62,"name":"가벼운점프","description":"점프할 수 있음","type":"fly","kind":"buff","level":2},{"id":63,"name":"구름점프","description":"점프할 수 있음","type":"fly","kind":"buff","level":3},{"id":64,"name":"높이뛰기","description":"점프할 수 있음","type":"fly","kind":"buff","level":4},{"id":65,"name":"하늘날기","description":"점프할 수 있음","type":"fly","kind":"buff","level":5},{"id":66,"name":"구름","description":"구름으로 몸 숨김","type":"cloud","kind":"buff","level":1},{"id":67,"name":"작은구름","description":"구름으로 몸 숨김","type":"cloud","kind":"buff","level":2},{"id":68,"name":"뭉게구름","description":"구름으로 몸 숨김","type":"cloud","kind":"buff","level":3},{"id":69,"name":"하얀구름","description":"구름으로 몸 숨김","type":"cloud","kind":"buff","level":4},{"id":70,"name":"구름숨기","description":"구름으로 몸 숨김","type":"cloud","kind":"buff","level":5},{"id":71,"name":"응급회복","description":"체력을 바로 회복","type":"heal","kind":"buff","level":1},{"id":72,"name":"간식먹기","description":"체력을 바로 회복","type":"heal","kind":"buff","level":2},{"id":73,"name":"체력회복","description":"체력을 바로 회복","type":"heal","kind":"buff","level":3},{"id":74,"name":"달콤회복","description":"체력을 바로 회복","type":"heal","kind":"buff","level":4},{"id":75,"name":"큰회복","description":"체력을 바로 회복","type":"heal","kind":"buff","level":5},{"id":76,"name":"작은충격","description":"상대 체력 감소","type":"damage","kind":"debuff","level":1},{"id":77,"name":"돌멩이","description":"상대 체력 감소","type":"damage","kind":"debuff","level":2},{"id":78,"name":"따끔공격","description":"상대 체력 감소","type":"damage","kind":"debuff","level":3},{"id":79,"name":"쿵","description":"상대 체력 감소","type":"damage","kind":"debuff","level":4},{"id":80,"name":"강한충격","description":"상대 체력 감소","type":"damage","kind":"debuff","level":5},{"id":81,"name":"살짝밀기","description":"상대를 멀리 밀기","type":"push","kind":"debuff","level":1},{"id":82,"name":"밀어내기","description":"상대를 멀리 밀기","type":"push","kind":"debuff","level":2},{"id":83,"name":"바람밀기","description":"상대를 멀리 밀기","type":"push","kind":"debuff","level":3},{"id":84,"name":"강하게밀기","description":"상대를 멀리 밀기","type":"push","kind":"debuff","level":4},{"id":85,"name":"쭉밀기","description":"상대를 멀리 밀기","type":"push","kind":"debuff","level":5},{"id":86,"name":"살짝당기기","description":"상대를 가까이 당김","type":"pull","kind":"debuff","level":1},{"id":87,"name":"끌어오기","description":"상대를 가까이 당김","type":"pull","kind":"debuff","level":2},{"id":88,"name":"자석","description":"상대를 가까이 당김","type":"pull","kind":"debuff","level":3},{"id":89,"name":"가까이와","description":"상대를 가까이 당김","type":"pull","kind":"debuff","level":4},{"id":90,"name":"쭉당기기","description":"상대를 가까이 당김","type":"pull","kind":"debuff","level":5},{"id":91,"name":"한걸음이동","description":"가까이 순간이동","type":"teleport","kind":"buff","level":1},{"id":92,"name":"순간걸음","description":"가까이 순간이동","type":"teleport","kind":"buff","level":2},{"id":93,"name":"반짝이동","description":"가까이 순간이동","type":"teleport","kind":"buff","level":3},{"id":94,"name":"앞으로이동","description":"가까이 순간이동","type":"teleport","kind":"buff","level":4},{"id":95,"name":"순간이동","description":"가까이 순간이동","type":"teleport","kind":"buff","level":5},{"id":96,"name":"긴팔","description":"공격 거리 증가","type":"reach","kind":"buff","level":1},{"id":97,"name":"닿아라","description":"공격 거리 증가","type":"reach","kind":"buff","level":2},{"id":98,"name":"조금멀리","description":"공격 거리 증가","type":"reach","kind":"buff","level":3},{"id":99,"name":"긴손","description":"공격 거리 증가","type":"reach","kind":"buff","level":4},{"id":100,"name":"멀리공격","description":"공격 거리 증가","type":"reach","kind":"buff","level":5}];
+const special = {round:null,nextAt:0,lastPick:null,seen:new Set(),listPage:0,closeAt:0};
+const commandEndpoint='https://cloudnest-api-hub.carvedcocoa512.chatgpt.site/api/command';
+const commandServer='srv_77de7c5874904ea6abf14403dc535276';
+const commandPublicKey='pub_971a6eec569c4b0ba132eeb5900d34a865d2297e97beb1b6';
+const specialPanel=document.createElement('section');specialPanel.id='specialPanel';specialPanel.hidden=true;
+specialPanel.innerHTML='<div class="special-card"><div class="special-top"><strong>특별 문제</strong><span id="specialClock"></span></div><div class="special-player"><img id="specialAvatar" alt=""><span id="specialName"></span></div><div class="special-problem"><canvas id="specialDiagram" width="150" height="110" aria-label="큰 원과 작은 원 그림"></canvas><p id="specialQuestion"></p></div><p id="specialStatus" aria-live="polite"></p><div id="specialAnswerBox" hidden><input id="specialAnswer" inputmode="decimal" autocomplete="off" placeholder="답" aria-label="특별 문제 정답"><span>cm²</span><button id="specialCheck" type="button">확인</button><span id="specialTeacher" hidden></span></div><div id="specialCommandBox" hidden><input id="specialCommandInput" maxlength="120" autocomplete="off" placeholder="원하는 효과를 적어 주세요" aria-label="원하는 효과"><button id="specialCommandSend" type="button">적용</button></div><button id="specialListToggle" type="button">명령어 보기</button><div id="specialList" hidden><div id="specialCommandRows"></div><div class="special-pages"><button id="specialPrev" type="button">이전</button><span id="specialPage"></span><button id="specialNext" type="button">다음</button></div></div></div>';
+fightPanel.append(specialPanel);
+const jumpButton=document.createElement('button');jumpButton.id='fightJump';jumpButton.type='button';jumpButton.textContent='점프';jumpButton.hidden=true;
+fightPanel.querySelector('.fight-actions').append(jumpButton);
+function drawSpecialDiagram(data){
+ const c=$('specialDiagram').getContext('2d'),canvas=$('specialDiagram');c.clearRect(0,0,canvas.width,canvas.height);
+ const x=68,y=54,R=42,r=R*data.inner/data.outer;
+ c.fillStyle='#d7a36f';c.strokeStyle='#855333';c.lineWidth=2;c.beginPath();c.arc(x,y,R,0,Math.PI*2);c.fill();c.stroke();
+ c.fillStyle='#fff8ef';c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();c.stroke();
+ c.strokeStyle='#60402b';c.lineWidth=1;c.beginPath();c.moveTo(x,y);c.lineTo(x+R,y);c.moveTo(x,y);c.lineTo(x,y-r);c.stroke();
+ c.fillStyle='#60402b';c.font='bold 11px sans-serif';c.fillText(data.outer+'cm',x+R-7,y+14);c.fillText(data.inner+'cm',x+4,y-r+9);
+}
+function showCommandPage(){
+ const box=$('specialCommandRows');box.replaceChildren();
+ commandCatalog.slice(special.listPage*10,special.listPage*10+10).forEach(item=>{
+  const row=document.createElement('div'),name=document.createElement('strong'),description=document.createElement('span');
+  name.textContent=item.name;description.textContent=item.description;row.append(name,description);box.append(row);
+ });
+ $('specialPage').textContent=(special.listPage+1)+' / 10';
+ $('specialPrev').disabled=special.listPage===0;$('specialNext').disabled=special.listPage===9;
+}
+$('specialListToggle').onclick=()=>{const box=$('specialList');box.hidden=!box.hidden;if(!box.hidden)showCommandPage();};
+$('specialPrev').onclick=()=>{special.listPage=Math.max(0,special.listPage-1);showCommandPage();};
+$('specialNext').onclick=()=>{special.listPage=Math.min(9,special.listPage+1);showCommandPage();};
+function openSpecial(data){
+ if(!fight.session||!data||data.session!==fight.session||typeof data.id!=='string'||typeof data.pick!=='string'||!fight.teams[data.pick]||!Number.isInteger(data.outer)||!Number.isInteger(data.inner)||data.outer<3||data.outer>6||data.inner<1||data.inner>=data.outer||!Number.isFinite(data.expires))return;
+ if(special.seen.has(data.id))return;
+ if(special.round?.id===data.id){
+  if(data.solved&&!special.round.solved)markSpecialSolved(data);
+  return;
+ }
+ if(special.round&&Number(data.created)<=special.round.created)return;
+ special.round={...data,solved:!!data.solved,submitting:false};
+ special.listPage=0;special.closeAt=0;
+ const user=activeUsers.find(u=>u.id===data.pick),leader=fight.players.get(data.pick);
+ $('specialName').textContent=(user?.nickname||leader?.name||'플레이어')+' 님의 차례';
+ $('specialAvatar').src=user?.avatarUrl||leader?.avatar||characterImages[0];
+ $('specialQuestion').textContent='큰 원의 반지름은 '+data.outer+'cm, 작은 원의 반지름은 '+data.inner+'cm예요. 큰 원에서 작은 원을 뺀 넓이와 작은 반원의 넓이를 더하면 몇 cm²인가요? (원주율 '+decimal100(fight.difficulty)+')';
+ $('specialAnswer').value='';$('specialCommandInput').value='';$('specialStatus').textContent='';$('specialList').hidden=true;
+ $('specialAnswerBox').hidden=data.pick!==myId||data.solved;
+ $('specialCommandBox').hidden=data.pick!==myId||!data.solved;
+ $('specialTeacher').hidden=!isTeacher;
+ $('specialTeacher').textContent='정답 '+decimal100(specialAnswer(data));
+ specialPanel.hidden=false;drawSpecialDiagram(data);
+ if(data.solved)specialPanel.classList.add('solved');else specialPanel.classList.remove('solved');
+}
+function specialAnswer(data){return (data.outer*data.outer-data.inner*data.inner)*fight.difficulty+data.inner*data.inner*fight.difficulty/2;}
+function markSpecialSolved(data){
+ const round=special.round;
+ if(!round||data?.session!==fight.session||data.id!==round.id||data.pick!==round.pick)return;
+ round.solved=true;round.expires=Math.max(round.expires,Number(data.expires)||0);
+ specialPanel.classList.add('solved');$('specialStatus').textContent='정답! 원하는 효과를 적어 주세요.';
+ $('specialAnswerBox').hidden=true;$('specialCommandBox').hidden=round.pick!==myId;
+}
+$('specialCheck').onclick=()=>{
+ const round=special.round;if(!round||round.pick!==myId||round.solved)return;
+ const answer=answerInHundredths($('specialAnswer').value);
+ if(answer===null){$('specialStatus').textContent='숫자로 답을 적어 주세요.';return;}
+ if(answer!==specialAnswer(round)){$('specialStatus').textContent='다시 계산해 보세요.';return;}
+ const data={session:fight.session,id:round.id,pick:myId,expires:Date.now()+30000};
+ markSpecialSolved(data);fightSend('special_solved',data);
+};
+$('specialAnswer').addEventListener('keydown',e=>{if(e.key==='Enter'){$('specialCheck').click();e.preventDefault();}});
+$('specialCommandSend').onclick=async()=>{
+ const round=special.round,input=$('specialCommandInput').value.trim();
+ if(!round||!round.solved||round.pick!==myId||round.submitting)return;
+ if(!input){$('specialStatus').textContent='원하는 효과를 적어 주세요.';return;}
+ round.submitting=true;$('specialCommandSend').disabled=true;$('specialStatus').textContent='명령어를 찾는 중...';
+ try{
+  const response=await fetch(commandEndpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Server-Id':commandServer,'X-API-Key':commandPublicKey},body:JSON.stringify({text:input}),signal:AbortSignal.timeout(25000)});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'AI 연결에 실패했어요.');
+  const item=commandCatalog.find(c=>c.id===result.id&&c.name===result.command);
+  if(!item)throw new Error('명령어를 찾지 못했어요. 다시 적어 주세요.');
+  if(special.round!==round||!fight.session)return;
+  const event={session:fight.session,round:round.id,pick:myId,commandId:item.id};
+  applySpecial(event);fightSend('special_apply',event);
+ }catch(e){if(special.round===round)$('specialStatus').textContent=e.name==='TimeoutError'?'연결 시간이 길어졌어요. 다시 시도해 주세요.':e.message;}
+ finally{round.submitting=false;$('specialCommandSend').disabled=false;}
+};
+$('specialCommandInput').addEventListener('keydown',e=>{if(e.key==='Enter'){$('specialCommandSend').click();e.preventDefault();}});
+function applySpecial(data){
+ const round=special.round;
+ if(!round||data?.session!==fight.session||data.round!==round.id||data.pick!==round.pick||!round.solved||special.seen.has(round.id))return;
+ const item=commandCatalog.find(c=>c.id===data.commandId);if(!item)return;
+ special.seen.add(round.id);if(special.seen.size>80)special.seen.delete(special.seen.values().next().value);
+ const leader=fight.players.get(myId),side=fight.teams[round.pick];
+ if(leader&&(item.kind==='buff'?leader.side===side:leader.side!==side))activateCommand(leader,item);
+ $('specialCommandBox').hidden=true;$('specialAnswerBox').hidden=true;$('specialList').hidden=true;
+ $('specialStatus').textContent='“'+item.name+'”';special.closeAt=Date.now()+2200;
+}
+function activateCommand(player,item){
+ const now=Date.now(),level=item.level,type=item.type;
+ player.cmd??={};player.cmd[type]={until:now+(type==='tired'?500+level*300:8000),level};
+ player.mods??={};
+ const other=[...fight.players.values()].find(p=>p.side!==player.side);
+ if(type==='health')player.hp=Math.min(Math.max(player.maxHp||100,100+level*6),player.hp+level*6);
+ if(type==='heal')player.hp=Math.min(player.maxHp||100,player.hp+4+level*4);
+ if(type==='damage')player.hp=Math.max(0,player.hp-(level*4));
+ if(other&&['push','pull','teleport'].includes(type)){
+  const dir=other.x>=player.x?1:-1;
+  const delta=(type==='push'?-dir:type==='pull'?dir:dir)*(.015+level*.012);
+  player.x=Math.max(.04,Math.min(.96,player.x+delta));
+ }
+ if(type==='cloud')player.cloudUntil=now+8000;
+ if(type==='fly')player.flyUntil=now+8000;
+ $('fightNotice').textContent=item.name+' 효과!';sendFightState();
+}
+function commandLevel(player,type,now=Date.now()){
+ const effect=player?.cmd?.[type];return effect&&effect.until>now?effect.level:0;
+}
+function updateCommandEffects(player,now){
+ const cap=Math.max(player.mods?.health>now?130:100,100+commandLevel(player,'health',now)*6);
+ player.maxHp=cap;player.hp=Math.min(cap,player.hp);
+ if(!player.commandTickAt)player.commandTickAt=now+1000;
+ if(now>=player.commandTickAt){
+  player.hp=Math.max(0,Math.min(cap,player.hp+commandLevel(player,'regen',now)-commandLevel(player,'poison',now)));
+  player.commandTickAt=now+1000;
+ }
+}
+function jumpFight(){
+ const p=fight.players.get(myId);
+ if(!p||p.hp<=0||!p.flyUntil||p.flyUntil<=Date.now()||Date.now()-(p.jumpAt||0)<800)return;
+ p.jumpAt=Date.now();sendFightState();
+}
+jumpButton.onclick=jumpFight;
+function specialTick(now){
+ if(!fight.session)return;
+ const round=special.round,clock=Date.now();
+ if(round){
+  $('specialClock').textContent=Math.max(0,Math.ceil((round.expires-clock)/1000))+'초';
+  if((special.closeAt&&clock>=special.closeAt)||(!round.submitting&&clock>round.expires)){
+    special.seen.add(round.id);special.round=null;specialPanel.hidden=true;special.closeAt=0;
+    if(mathGame.fightStartPacket)special.nextAt=clock+10000;
+  }else if(mathGame.fightStartPacket&&clock-(round.lastSent||0)>2500){
+    round.lastSent=clock;fightSend('special_start',{session:fight.session,id:round.id,pick:round.pick,outer:round.outer,inner:round.inner,created:round.created,expires:round.expires,solved:round.solved});
+  }
+  return;
+ }
+ if(!mathGame.fightStartPacket||clock<special.nextAt)return;
+ const candidates=activeUsers.filter(u=>fight.teams[u.id]&&u.id!==special.lastPick);
+ const fallback=activeUsers.filter(u=>fight.teams[u.id]);
+ const pool=candidates.length?candidates:fallback;if(!pool.length){special.nextAt=clock+10000;return;}
+ const user=pool[Math.floor(Math.random()*pool.length)],outer=4+Math.floor(Math.random()*3),inner=1+Math.floor(Math.random()*(outer-1));
+ special.lastPick=user.id;
+ const data={session:fight.session,id:myId+'_'+(++fight.idSeq),pick:user.id,outer,inner,created:clock,expires:clock+25000,solved:false};
+ openSpecial(data);fightSend('special_start',data);
+}
+
 function fightSend(event,payload) {
   if(!isSubscribed||!room) return;
   Promise.resolve(room.send({type:'broadcast',event,payload})).catch(()=>{});
@@ -3889,7 +4057,7 @@ function fightStart(data) {
   if(mathGame.voteLoop)clearInterval(mathGame.voteLoop);
   mathGame.vote=null;votePanel.hidden=true;
   fight.teams=data.teams;fight.difficulty=data.difficulty;fight.scores={};fight.cardSeen=new Set();
-  mathGame.team=data.teams[myId]||null;mathGame.points=0;mathGame.problemBag=[];mathGame.teamPages={left:0,right:0};mathPanel.hidden=!mathGame.team;
+  mathGame.team=data.teams[myId]||null;mathGame.points=0;mathGame.problemBag=[];mathGame.groupBags=null;mathGame.groupOrder=[];mathGame.teamPages={left:0,right:0};mathPanel.hidden=!mathGame.team;
   fight.session=data.session;fight.ids=data.ids;fight.players.clear();fight.effects.clear();
   fight.cooldowns={q:0};
   data.ids.forEach((id,i)=>{
@@ -3898,7 +4066,7 @@ function fightStart(data) {
       hp:100,guardUntil:0,skill:'',skillUntil:0,
       name:source?.nickname||'플레이어',avatar:source?.avatarUrl||characterImages[0],character:source?.character===0?0:1});
   });
-  fight.lastSeen.clear();fight.prev=0;fight.sent=0;
+  fight.lastSeen.clear();fight.prev=0;fight.sent=0;special.round=null;special.seen.clear();special.nextAt=Date.now()+10000;special.closeAt=0;specialPanel.hidden=true;
   showFight();
   $('fightNotice').textContent=fight.ids.includes(myId)?'A · D 이동   Q 공격하기':mathGame.team?'문제를 풀어 팀을 응원해요':'관전 중';
   renderTeams();newMathProblem();
@@ -3908,7 +4076,7 @@ function fightStop(session){
   if(!fight.session||session!==fight.session)return;
   fight.lastEnd=Math.max(fight.lastEnd,session);fight.session=0;fight.held.clear();fight.players.clear();
   mathGame.fightStartPacket=null;mathGame.team=null;mathGame.problem=null;mathPanel.hidden=true;votePanel.hidden=true;
-  cancelAnimationFrame(fight.frame);showFight();
+  special.round=null;specialPanel.hidden=true;jumpButton.hidden=true;cancelAnimationFrame(fight.frame);showFight();
 }
 function drawFight(){
   if(!fight.session)return;
@@ -3922,13 +4090,15 @@ function drawFight(){
       const picture=document.createElement('img');picture.alt='';
       const title=document.createElement('span');title.className='fighter-name';
       const bar=document.createElement('div');bar.className='fighter-health';bar.innerHTML='<i></i>';
-      card.append(picture,title,bar);arena.append(card);
+      const cloud=document.createElement('span');cloud.className='fighter-cloud';cloud.textContent='☁';card.append(picture,cloud,title,bar);arena.append(card);
     }
     if(!Number.isFinite(p.displayX))p.displayX=p.x;
     if(p.id===myId)p.displayX=p.x;
     else p.displayX+=(p.x-p.displayX)*Math.min(1,Math.max(0,((performance.now()-(p.drawAt||performance.now()))/1000)*12));
     p.drawAt=performance.now();
     card.style.left=(p.displayX*100)+'%';
+    const jumpPhase=(now-(p.jumpAt||0))/800;card.style.bottom=jumpPhase>=0&&jumpPhase<1?'calc(12% + '+(Math.sin(Math.PI*jumpPhase)*45)+'px)':'12%';
+    card.classList.toggle('clouded',p.cloudUntil>now);
     const opponent=[...fight.players.values()].filter(other=>other.side!==p.side&&other.hp>0).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
     card.classList.toggle('right',opponent?p.x>opponent.x:p.side==='right');
     card.classList.toggle('attacking',p.attackUntil>now);
@@ -3940,6 +4110,7 @@ function drawFight(){
     card.querySelector('.fighter-health i').style.width=Math.min(100,Math.max(0,p.hp)/(p.maxHp||100)*100)+'%';
   }
   for(const card of arena.querySelectorAll('.fighter'))if(!fight.players.has(card.id.slice(8)))card.remove();
+  jumpButton.hidden=!(fight.players.get(myId)?.flyUntil>now);
   $('fightTitle').textContent=fight.ids.includes(myId)?'대표 대결':mathGame.team?'팀 대결':'관전 중';
   for(const button of fightPanel.querySelectorAll('[data-key]')){
     const ms=Math.max(0,fight.cooldowns[button.dataset.key]-performance.now());
@@ -3950,7 +4121,7 @@ function drawFight(){
 }
 function sendFightState(){
   const p=fight.players.get(myId);if(!p||!fight.session)return;
-  fightSend('fight_state',{session:fight.session,id:myId,x:p.x,hp:p.hp,maxHp:p.mods?.health>Date.now()?130:100,hitUntil:p.hitUntil||0,seq:++fight.idSeq});
+  fightSend('fight_state',{session:fight.session,id:myId,x:p.x,hp:p.hp,maxHp:p.maxHp||100,hitUntil:p.hitUntil||0,cloudUntil:p.cloudUntil||0,flyUntil:p.flyUntil||0,jumpAt:p.jumpAt||0,seq:++fight.idSeq});
 }
 function fightReceive(data) {
   if(!data||data.session!==fight.session||!fight.players.has(data.id)||data.id===myId)return;
@@ -3959,7 +4130,8 @@ function fightReceive(data) {
   const p=fight.players.get(data.id);
   if(Number.isFinite(data.x))p.x=Math.max(.04,Math.min(.96,data.x));
   if(Number.isFinite(data.hp))p.hp=Math.max(0,Math.min(130,data.hp));
-  p.maxHp=data.maxHp===130?130:100;
+  p.maxHp=Number.isFinite(data.maxHp)?Math.max(100,Math.min(130,data.maxHp)):100;
+  for(const key of ['cloudUntil','flyUntil','jumpAt'])if(Number.isFinite(data[key]))p[key]=Math.min(data[key],Date.now()+9000);
   if(Number.isFinite(data.hitUntil) && data.hitUntil>Date.now()) p.hitUntil=Math.min(data.hitUntil,Date.now()+600);
 }
 function fightAttack(data) {
@@ -3969,9 +4141,10 @@ function fightAttack(data) {
   if(!attacker)return;
   attacker.attackUntil=Date.now()+380;
   if(!me||attacker.side===me.side||me.hp<=0)return;
-  if(!Number.isFinite(data.x)||Math.abs(me.x-data.x)>.27)return;
-  const base=Number.isFinite(data.damage)?Math.max(0,Math.min(40,data.damage)):20;
-  const factor=(me.mods?.guard>Date.now()?.7:1)*(me.mods?.fragile>Date.now()?1.3:1);
+  const reach=Number.isFinite(data.range)?Math.max(.27,Math.min(.4,data.range)):.27;
+  if(!Number.isFinite(data.x)||Math.abs(me.x-data.x)>reach)return;
+  const base=Number.isFinite(data.damage)?Math.max(0,Math.min(100,data.damage)):20;
+  const factor=(me.mods?.guard>Date.now()?.7:1)*(me.mods?.fragile>Date.now()?1.3:1)*Math.max(.4,1-.1*commandLevel(me,'guard'))*(1+.1*commandLevel(me,'fragile'));
   me.hp=Math.max(0,me.hp-Math.round(base*factor));
   me.hitUntil=Date.now()+450;
   const push=me.x<data.x?-.035:.035;
@@ -3982,12 +4155,13 @@ function fightAttack(data) {
 function fightUse(key){
   const p=fight.players.get(myId),now=performance.now();
   if(key!=='q'||!p||!fight.session||p.hp<=0||now<fight.cooldowns.q)return;
-  fight.cooldowns.q=now+1200*(p.mods?.haste>Date.now()?.65:1)*(p.mods?.delay>Date.now()?1.4:1);
+  fight.cooldowns.q=now+1200*(p.mods?.haste>Date.now()?.65:1)*(p.mods?.delay>Date.now()?1.4:1)*(1-.08*commandLevel(p,'haste'))*(1+.1*commandLevel(p,'delay'));
   p.attackUntil=Date.now()+380;
-  const nearby=[...fight.players.values()].some(other=>other.side!==p.side&&other.hp>0&&Math.abs(other.x-p.x)<=.27);
+  const range=.27+commandLevel(p,'reach')*.025;
+  const nearby=[...fight.players.values()].some(other=>other.side!==p.side&&other.hp>0&&Math.abs(other.x-p.x)<=range);
   $('fightNotice').textContent=nearby?'공격!':'상대에게 더 가까이 가야 해요';
-  const damage=Math.round(20*(p.mods?.power>Date.now()?1.5:1)*(p.mods?.weak>Date.now()?.65:1));
-  fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,damage,eventId:myId+'_'+(++fight.idSeq)});
+  const damage=Math.round(20*(p.mods?.power>Date.now()?1.5:1)*(p.mods?.weak>Date.now()?.65:1)*(1+.12*commandLevel(p,'power'))*(1-.1*commandLevel(p,'weak')));
+  fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,damage,range,eventId:myId+'_'+(++fight.idSeq)});
   sendFightState();
 }
 function fightTick(now){
@@ -3996,18 +4170,18 @@ function fightTick(now){
   const p=fight.players.get(myId);
   if(p&&p.hp>0){
     const dir=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
-    const t=Date.now();updateCardEffects(p,t);p.maxHp=p.mods?.health>t?130:100;
-    const speed=(p.mods?.speed>t?1.4:1)*(p.mods?.slow>t?.65:1)*(p.mods?.tired>t?0:1);
+    const t=Date.now();updateCardEffects(p,t);updateCommandEffects(p,t);
+    const speed=(p.mods?.speed>t?1.4:1)*(p.mods?.slow>t?.65:1)*(p.mods?.tired>t?0:1)*(1+.12*commandLevel(p,'speed',t))*(1-.1*commandLevel(p,'slow',t))*(commandLevel(p,'tired',t)?0:1);
     if(dir)p.x=Math.max(.04,Math.min(.96,p.x+dir*dt*.22*speed));
     if(now-fight.sent>(backend==='supabase'?100:200)){fight.sent=now;sendFightState();}
   }
   if(isTeacher&&mathGame.fightStartPacket&&now-fight.sendTimer>3000){fight.sendTimer=now;fightSend('fight_start',mathGame.fightStartPacket);}
   if(mathGame.team&&now-(mathGame.lastScoreSent||0)>5000){mathGame.lastScoreSent=now;sendMathScore();}
-  drawFight();fight.frame=requestAnimationFrame(fightTick);
+  specialTick(now);drawFight();fight.frame=requestAnimationFrame(fightTick);
 }
 window.addEventListener('keydown',e=>{
   if(!fight.session||e.target.matches('input,textarea,[contenteditable="true"]'))return;
-  const key=e.key.toLowerCase();if(!['a','d','q'].includes(key))return;
+  const key=e.key.toLowerCase();if((key==='w'||key===' ')&&fight.players.get(myId)?.flyUntil>Date.now()){e.preventDefault();if(!e.repeat)jumpFight();return;}if(!['a','d','q'].includes(key))return;
   e.preventDefault();if(key==='a'||key==='d')fight.held.add(key);
   else if(!e.repeat)fightUse(key);
 });
