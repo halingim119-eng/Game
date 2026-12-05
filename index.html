@@ -508,7 +508,19 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 .right-card-container{position:relative}.skill-help{padding:10px 14px;margin-top:8px;background:white;border:1px solid #e2e8f0;border-radius:12px;color:#475569;font-size:12px}.skill-help strong{font-size:14px;color:#1e293b}.skill-help p{margin:3px 0}.skill-help b{color:#e27161}
 #fightPanel[hidden],.skill-help[hidden]{display:none!important}#fightPanel{position:absolute;inset:0;background:white;border:1px solid #e2e8f0;border-radius:16px;padding:14px;z-index:20;display:flex;flex-direction:column;gap:8px}.fight-heading{display:flex;justify-content:space-between;font-weight:bold;color:#334155}.fight-heading button,.fight-actions button{border:1px solid #e2b3a9;background:#fff5f1;border-radius:8px;padding:7px;cursor:pointer;font:inherit}.fight-actions{display:flex;gap:6px}.fight-actions button{flex:1;font-size:12px}.fight-actions button:disabled{opacity:.5}
 #fightArena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#eaf4ef 0%,#fef7df 75%,#eccf99 75%);border-radius:10px}.fight-line{position:absolute;left:50%;height:100%;border-left:2px dashed #d6a77a}.fight-floor{position:absolute;bottom:0;height:22%;width:100%;background:#eecf9a}.fighter{position:absolute;bottom:12%;width:25%;max-width:140px;transform:translateX(-50%);text-align:center;z-index:1}.fighter img{display:block;width:100%;height:115px;object-fit:contain}.fighter.right img{transform:scaleX(-1)}.fighter.guard img{filter:drop-shadow(0 0 6px #b2d6ef)}.fighter-name{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fighter-health{height:6px;border-radius:5px;background:#eee;overflow:hidden}.fighter-health i{display:block;height:100%;background:#ef9585;transition:width .2s}#fightNotice{font-size:12px;color:#64748b;min-height:1em}
-</style><style>.right-card-container.info-split #defaultUserListUI{flex:1;min-height:0}.right-card-container.split .skill-help{display:none}</style></head>
+</style><style>.right-card-container.info-split #defaultUserListUI{flex:1;min-height:0}.right-card-container.split .skill-help{display:none}</style><style>
+#muteButton{position:fixed;right:8px;bottom:8px;z-index:9000;width:38px;height:38px;border:1px solid #d8dfe7;border-radius:10px;background:#fff;color:#475569;box-shadow:0 2px 8px #1e293b1a;font-size:17px;cursor:pointer}
+#fsWarn{position:fixed!important;inset:0!important;z-index:8501!important;border-radius:0!important;background:#f1f5f9!important;padding:clamp(12px,3vw,32px)!important;overflow:auto}
+#fsWarn .fs-layout{width:min(1020px,100%);display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:stretch}
+#fsWarn .fs-panel{min-height:230px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 10px 25px -5px #1e293b14;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;text-align:center}
+#fsWarn .fs-icon{color:#ef806d;font-size:48px;line-height:1}
+#fsWarn h1{font-size:clamp(18px,2vw,24px);color:#1e293b;word-break:keep-all}
+#fsWarn p{font-size:14px;line-height:1.6;color:#64748b;word-break:keep-all}
+#fsWarn .fs-characters{flex-direction:row;gap:0}
+#fsWarn .fs-characters img{width:50%;height:160px;object-fit:contain}
+#fsResume{border:0;border-radius:9px;background:#ef7767;color:#fff;font:inherit;font-weight:bold;padding:12px 16px;cursor:pointer}
+@media(max-width:650px){#fsWarn .fs-layout{grid-template-columns:1fr;gap:8px}#fsWarn .fs-panel{min-height:0;padding:12px}#fsWarn .fs-characters img{height:min(20vh,110px)}#fsWarn .fs-icon{font-size:28px}}
+</style></head>
 <body>
 <div class="main-container" id="mainContainer">
   <div class="card left-card">
@@ -2264,8 +2276,29 @@ const SFX = (() => {
     podRise: () => { V(150, .5, 0, .09, 'sawtooth', 3200, 700); T(300, .45, 'triangle', .07, 0, 1400); Z(.5, .1, 0, 'highpass', 1500, 8000); },
     podHit: r => { K(0, .8, 180, 32, .35); Z(.3, .32, 0, 'lowpass', 4000, 200); CH(r === 0 ? [523, 659, 784, 1047] : r === 1 ? [440, 554, 659] : [392, 494, 587], .55, 0, .09, 'sawtooth', 3400); BL(r === 0 ? 2093 : r === 1 ? 1760 : 1568, .04, .07, .7); BL(r === 0 ? 2637 : 2093, .11, .05, .7); Z(.5, .1, .03, 'highpass', 5000, 9500); }
   });
+  X.setMuted = muted => {
+    sfxMute = !!muted;
+    if (mg) mg.gain.value = (S.sfxOn === false || sfxMute) ? 0 : (S.vol == null ? 100 : S.vol) / 100;
+  };
   return X;
 })();
+
+const muteButton=document.createElement('button');
+muteButton.id='muteButton';
+muteButton.type='button';
+function setMuted(muted) {
+  SFX.setMuted(muted);
+  muteButton.textContent=muted?'🔇':'🔊';
+  muteButton.setAttribute('aria-label',muted?'효과음 켜기':'효과음 끄기');
+  muteButton.setAttribute('aria-pressed',String(muted));
+  muteButton.title=muted?'효과음 켜기':'효과음 끄기';
+  try { localStorage.setItem('game-sound-muted',muted?'1':'0'); } catch {}
+}
+let mutedOnLoad=false;
+try { mutedOnLoad=localStorage.getItem('game-sound-muted')==='1'; } catch {}
+setMuted(mutedOnLoad);
+muteButton.onclick=()=>setMuted(!sfxMute);
+document.body.appendChild(muteButton);
 
 /* ---------- 목숨 / 탈락 / 관전 ---------- */
 function renderHud() {
@@ -3017,8 +3050,8 @@ const CMDS = {
   blind: ['3D 화면 가리기', 'T', () => { $('threeContainer').style.visibility = 'hidden'; $('bpView').style.visibility = 'hidden'; }, ''],
   unblind: ['화면 가리기 해제', 'T', () => { $('threeContainer').style.visibility = ''; $('bpView').style.visibility = ''; }, ''],
   shake: ['화면 흔들기', 'T', () => { document.body.classList.add('bshake'); setTimeout(() => document.body.classList.remove('bshake'), 1200); }, ''],
-  mute: ['효과음 끄기', 'T', () => { sfxMute = true; }, ''],
-  unmute: ['효과음 켜기', 'T', () => { sfxMute = false; }, ''],
+  mute: ['효과음 끄기', 'T', () => { setMuted(true); }, ''],
+  unmute: ['효과음 켜기', 'T', () => { setMuted(false); }, ''],
   vote: ['모드 투표 대신 하기', 'T', a => { if (curStage && a[0]) { myVote = curStage + ':' + a[0]; updatePresence(); } }, '<모드>'],
   god: ['무적 켜기/끄기', 'T', () => { godMode = !godMode; showToast(null, '무적', godMode ? 'ON' : 'OFF', '#22c55e'); }, ''],
   say: ['큰 알림 띄우기', 'T', a => bigNotice('📢 ' + a.join(' '), '#2563eb'), '<내용>'],
@@ -3476,14 +3509,15 @@ setInterval(() => { if (infoOn && Date.now() >= infoAt) infoShow(infoI + 1); }, 
   st.textContent = '#fsWarn{display:none;position:absolute;inset:0;z-index:30;background:rgba(255,255,255,.97);border-radius:16px;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}#fsWarn.on{display:flex}#fsWarn .fs-i{font-size:54px}#fsWarn .fs-t{font-size:20px;font-weight:900;color:#dc2626}#fsWarn .fs-d{font-size:13px;color:#475569;line-height:1.5;word-break:keep-all}#fsBlock{display:none;position:fixed;inset:0;z-index:8500;background:transparent;cursor:pointer}#toastBox{position:absolute;bottom:8px;right:8px;z-index:60;max-width:96%}.toast{white-space:normal;font-size:16px;padding:10px 20px 10px 12px;gap:12px;border-radius:14px;background:rgba(255,255,255,.92)}.toast img{width:44px;height:44px}.toast b{font-size:17px}.toast span{font-size:15px}';
   document.head.appendChild(st);
   const w = document.createElement('div'); w.id = 'fsWarn';
-  w.innerHTML = '<div class="fs-i">⚠️</div><div class="fs-t">전체화면이 아니에요!</div><div class="fs-d">전체화면으로 돌아와야 게임을 할 수 있어요.<br>화면을 클릭하면 다시 전체화면이 돼요.</div>';
-  document.querySelector('.left-card').appendChild(w);
-  const bl = document.createElement('div'); bl.id = 'fsBlock'; document.body.appendChild(bl);
+  w.innerHTML = '<div class="fs-layout"><section class="fs-panel fs-intro"><span class="fs-icon">⛶</span><h1>전체화면으로 돌아와 주세요</h1><p>화면을 크게 열면 게임을 계속할 수 있어요.</p></section><section class="fs-panel fs-characters"><img src="cow.png" alt="료기"><img src="pig-centered.png" alt="류기"></section><section class="fs-panel fs-action"><p>준비됐으면 아래 버튼을 눌러 주세요.</p><button type="button" id="fsResume">전체화면으로 돌아가기</button></section></div>';
+  document.body.appendChild(w);
+  const bl = document.createElement('div'); bl.id = 'fsBlock'; document.body.appendChild(bl); w.style.zIndex='8501';
   document.querySelector('.right-card-container').appendChild($('toastBox'));   // 알림은 플레이어들 카드 오른쪽 아래 구석
   const fsCheck = () => { const bad = !fsOn() && !isTeacher; w.classList.toggle('on', bad); bl.style.display = bad ? 'block' : 'none'; };
   const go = () => { if (!fsOn()) fsReq(); };
-  addEventListener('click', go, true);
+  addEventListener('click', e => { if (!e.target.closest('#muteButton')) go(); }, true);
   addEventListener('keydown', e => {
+    if (e.target.closest?.('#muteButton')) return;
     if (e.key !== 'Escape') go();
     if (!fsOn() && !isTeacher && !/INPUT|TEXTAREA/.test((e.target.tagName || ''))) { e.stopPropagation(); e.preventDefault(); }
   }, true);
