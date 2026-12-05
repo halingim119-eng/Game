@@ -520,7 +520,12 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 #fsWarn .fs-characters img{width:50%;height:160px;object-fit:contain}
 #fsResume{border:0;border-radius:9px;background:#ef7767;color:#fff;font:inherit;font-weight:bold;padding:12px 16px;cursor:pointer}
 @media(max-width:650px){#fsWarn .fs-layout{grid-template-columns:1fr;gap:8px}#fsWarn .fs-panel{min-height:0;padding:12px}#fsWarn .fs-characters img{height:min(20vh,110px)}#fsWarn .fs-icon{font-size:28px}}
-</style></head>
+</style><style>
+#nl-badge-frame,
+iframe[title="Powered by Netlify"],
+iframe[title="Netlify Drawer"] { display: none !important; }
+</style>
+</head>
 <body>
 <div class="main-container" id="mainContainer">
   <div class="card left-card">
