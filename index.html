@@ -503,7 +503,12 @@ img[src^="data:image/gif"],.profile-thumb-img{image-rendering:pixelated}
 .net-settings{padding:10px;border:1px solid #cbd5e1;border-radius:8px;color:#334155;font-size:12px}
 .net-settings legend{font-weight:bold;padding:0 4px}.net-settings select{padding:4px}
 .net-settings p{margin:5px 0}.net-settings button:disabled{opacity:.5}
-</style><style>.character-choice{display:flex;gap:8px;margin-bottom:8px}.character-button,.random-look{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}.character-button[aria-pressed=true]{border:2px solid #ef8276;background:#fff4f1}.accessory-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;font-size:14px}.random-look{display:flex;align-items:center;gap:6px;font-size:12px}.random-look img{width:22px;height:22px;object-fit:contain}.profile-grid-container{align-content:start}.profile-thumb-card{flex-direction:column;font-size:11px}.profile-thumb-card[aria-pressed=true]{border-color:#f28070}.profile-thumb-img{height:56px}</style></head>
+</style><style>.character-choice{display:flex;gap:8px;margin-bottom:8px}.character-button,.random-look{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}.character-button[aria-pressed=true]{border:2px solid #ef8276;background:#fff4f1}.accessory-header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;font-size:14px}.random-look{display:flex;align-items:center;gap:6px;font-size:12px}.random-look img{width:22px;height:22px;object-fit:contain}.profile-grid-container{align-content:start}.profile-thumb-card{flex-direction:column;font-size:11px}.profile-thumb-card[aria-pressed=true]{border-color:#f28070}.profile-thumb-img{height:56px}</style><style>
+#infoUI,#infOpenBtn{display:none!important}
+.right-card-container{position:relative}.skill-help{padding:10px 14px;margin-top:8px;background:white;border:1px solid #e2e8f0;border-radius:12px;color:#475569;font-size:12px}.skill-help strong{font-size:14px;color:#1e293b}.skill-help p{margin:3px 0}.skill-help b{color:#e27161}
+#fightPanel[hidden],.skill-help[hidden]{display:none!important}#fightPanel{position:absolute;inset:0;background:white;border:1px solid #e2e8f0;border-radius:16px;padding:14px;z-index:20;display:flex;flex-direction:column;gap:8px}.fight-heading{display:flex;justify-content:space-between;font-weight:bold;color:#334155}.fight-heading button,.fight-actions button{border:1px solid #e2b3a9;background:#fff5f1;border-radius:8px;padding:7px;cursor:pointer;font:inherit}.fight-actions{display:flex;gap:6px}.fight-actions button{flex:1;font-size:12px}.fight-actions button:disabled{opacity:.5}
+#fightArena{position:relative;flex:1;min-height:0;overflow:hidden;background:linear-gradient(#eaf4ef 0%,#fef7df 75%,#eccf99 75%);border-radius:10px}.fight-line{position:absolute;left:50%;height:100%;border-left:2px dashed #d6a77a}.fight-floor{position:absolute;bottom:0;height:22%;width:100%;background:#eecf9a}.fighter{position:absolute;bottom:12%;width:25%;max-width:140px;transform:translateX(-50%);text-align:center;z-index:1}.fighter img{display:block;width:100%;height:115px;object-fit:contain}.fighter.right img{transform:scaleX(-1)}.fighter.guard img{filter:drop-shadow(0 0 6px #b2d6ef)}.fighter-name{display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fighter-health{height:6px;border-radius:5px;background:#eee;overflow:hidden}.fighter-health i{display:block;height:100%;background:#ef9585;transition:width .2s}#fightNotice{font-size:12px;color:#64748b;min-height:1em}
+</style><style>.right-card-container.info-split #defaultUserListUI{flex:1;min-height:0}.right-card-container.split .skill-help{display:none}</style></head>
 <body>
 <div class="main-container" id="mainContainer">
   <div class="card left-card">
@@ -863,7 +868,8 @@ const Slimes = (() => {
     function drawAccessory() {
       if(!item)return;
       const [source,,pig,cow]=item, [x,y,w,h]=look.hat===0?pig:cow;
-      ctx.drawImage(images[2],(source%9)*100,Math.floor(source/9)*100,100,100,x,y,w,h);
+      const scale=1.16;
+      ctx.drawImage(images[2],(source%9)*100,Math.floor(source/9)*100,100,100,x-(w*(scale-1))/2,y-(h*(scale-1))/2,w*scale,h*scale);
     }
     if(item?.[4])drawAccessory();
     ctx.drawImage(base,0,0);
@@ -1305,7 +1311,7 @@ window.addEventListener('resize', fitScreen);
 /* ---------- 접속자 동기화 ---------- */
 function getMyPayload() {
   return {
-    id: myId, nickname: myNickname, avatarUrl: selectedImage, score: myScore,
+    id: myId, nickname: myNickname, avatarUrl: selectedImage, character:Slimes.saved().hat, score: myScore,
     isTeacher, gameStarted: isTeacher && gameStarted,
     phase: isTeacher ? phase : '', voteEnd: isTeacher ? voteEnd : 0, session: isTeacher ? currentSession : 0,
     mode: isTeacher ? gameMode : '', teams: isTeacher ? teams : null, result: isTeacher ? resultData : null,
@@ -1615,6 +1621,10 @@ async function connect() {
   });
   ch.on('broadcast', { event: 'upd_ack' }, ({ payload }) => { if (payload && payload.v === UPDATE_ID) { try { localStorage.setItem('blocksUpd', UPDATE_ID); } catch (e) {} } });
   ch.on('broadcast', { event: 'hscatch' }, ({ payload }) => hsCaught(payload));
+  ch.on('broadcast', {event:'fight_start'}, ({payload}) => fightStart(payload));
+  ch.on('broadcast', {event:'fight_state'}, ({payload}) => fightReceive(payload));
+  ch.on('broadcast', {event:'fight_hit'}, ({payload}) => fightAttack(payload));
+  ch.on('broadcast', {event:'fight_end'}, ({payload}) => fightStop(payload?.session));
   ch.subscribe(status => {
     if (ch !== room) return;
     if (status === 'SUBSCRIBED') {
@@ -2583,7 +2593,7 @@ $('teacherCode').addEventListener('input', e => {
   isTeacher = v; if (v) { $('teacherCode').style.display = 'none'; $('cfgBtn').style.display = 'inline-block'; } if (v && !hostTeacher(activeUsers)) becomeHost(); if (!v) iAmHost = false; if (v) SFX.unlock(); if (v) tutOpen(); else tutClose(true);
   syncNickname(); applyUIState(gameStarted);
 });
-$('startBtn').onclick = () => { if (!isTeacher) return; phase = 'vote1'; voteEnd = Date.now() + S.voteSec * 1000; myVote = ''; updatePresence(); };
+$('startBtn').onclick = () => { if (isTeacher) chooseFighters(); };
 $('endBtn').onclick = teacherEndGame;
 $('lobbyBtn').onclick = closeResult;
 [['showdownBtn', 'showdown'], ['bombBtn', 'bomb'], ['speedBtn', 'speedrun'], ['onehitBtn', 'onehit'], ['stackBtn', 'stack'], ['blueprintBtn', 'blueprint'], ['liarBtn', 'liar'], ['coopBtn', 'coop'], ['soloBtn', 'solo'], ['duoBtn', 'duo']]
@@ -3480,6 +3490,159 @@ setInterval(() => { if (infoOn && Date.now() >= infoAt) infoShow(infoI + 1); }, 
   addEventListener('fullscreenchange', fsCheck); addEventListener('resize', fsCheck); setInterval(fsCheck, 400);
   go(); fsCheck();
 }
+const fight = {
+  session:0, ids:[], players:new Map(), lastSeen:new Map(), lastEnd:0,
+  held:new Set(), cooldowns:{q:0,e:0,r:0}, frame:0, prev:0, sent:0, idSeq:0,
+  effects:new Set(), sendTimer:0
+};
+const fightPanel=document.createElement('section');
+fightPanel.id='fightPanel';
+fightPanel.hidden=true;
+fightPanel.innerHTML='<div class="fight-heading"><span id="fightTitle">대결</span><button id="fightEnd" type="button">종료</button></div><div id="fightArena"><div class="fight-line"></div><div class="fight-floor"></div></div><div id="fightNotice" aria-live="polite"></div><div class="fight-actions"><button data-key="q">Q 밀치기</button><button data-key="e">E 돌진</button><button data-key="r">R 방어</button></div>';
+document.querySelector('.right-card-container').append(fightPanel);
+const arena=$('fightArena');
+const skillHelp=document.createElement('section');
+skillHelp.className='skill-help';
+skillHelp.innerHTML='<strong>스킬 설명</strong><p><b>A · D</b> 좌우로 이동</p><p><b>Q</b> 가까운 상대를 밀쳐요 · 1.2초</p><p><b>E</b> 앞으로 빠르게 이동해요 · 4초</p><p><b>R</b> 1.5초 동안 공격을 막아요 · 6초</p>';
+document.querySelector('.right-card-container').append(skillHelp);
+
+function fightSend(event,payload) {
+  if(!isSubscribed||!room) return;
+  Promise.resolve(room.send({type:'broadcast',event,payload})).catch(()=>{});
+}
+function showFight() {
+  fightPanel.hidden=!fight.session;
+  skillHelp.hidden=!!fight.session;
+  $('fightEnd').hidden=!isTeacher;
+}
+function fightStart(data) {
+  if(!data || !Array.isArray(data.ids)||data.ids.length<2||data.ids.length>3||data.ids.some(id=>typeof id!=='string'))return;
+  if(data.session<=fight.lastEnd||data.session===fight.session)return;
+  fight.session=data.session;fight.ids=data.ids;fight.players.clear();fight.effects.clear();
+  fight.cooldowns={q:0,e:0,r:0};
+  data.ids.forEach((id,i)=>{
+    const source=activeUsers.find(u=>u.id===id);
+    fight.players.set(id,{id,side:i%2===0?'left':'right',x:i===0?.22:i===1?.78:.38,
+      hp:100,guardUntil:0,skill:'',skillUntil:0,
+      name:source?.nickname||'플레이어',avatar:source?.avatarUrl||characterImages[0],character:source?.character===0?0:1});
+  });
+  fight.lastSeen.clear();fight.prev=0;fight.sent=0;
+  showFight();
+  $('fightNotice').textContent=fight.ids.includes(myId)?'A · D 이동   Q · E · R 스킬':'관전 중';
+  drawFight();cancelAnimationFrame(fight.frame);fight.frame=requestAnimationFrame(fightTick);
+}
+function fightStop(session){
+  if(!fight.session||session!==fight.session)return;
+  fight.lastEnd=Math.max(fight.lastEnd,session);fight.session=0;fight.held.clear();fight.players.clear();
+  cancelAnimationFrame(fight.frame);showFight();
+}
+function drawFight(){
+  if(!fight.session)return;
+  const now=Date.now(),current=activeUsers;
+  for(const p of fight.players.values()){
+    const u=current.find(x=>x.id===p.id);
+    if(u){p.name=u.nickname||p.name;p.avatar=u.avatarUrl||p.avatar;p.character=u.character===0?0:1;}
+    let card=document.getElementById('fighter-'+p.id);
+    if(!card){
+      card=document.createElement('div');card.id='fighter-'+p.id;card.className='fighter';
+      const picture=document.createElement('img');picture.alt='';
+      const title=document.createElement('span');title.className='fighter-name';
+      const bar=document.createElement('div');bar.className='fighter-health';bar.innerHTML='<i></i>';
+      card.append(picture,title,bar);arena.append(card);
+    }
+    card.style.left=(p.x*100)+'%';card.classList.toggle('right',p.side==='right');
+    card.classList.toggle('guard',p.guardUntil>now);
+    const img=card.querySelector('img');
+    const skill=p.skillUntil>now?p.skill:'';
+    const pose=skill ? (p.character===0 ? 'pig' : 'cow') : '';
+    // Skill sprites use the selected character identity, while the idle image retains the chosen accessory.
+    const wanted=pose ? 'skill-'+pose+'-'+skill+'.webp' : p.avatar;
+    if(img.getAttribute('src')!==wanted)img.src=wanted;
+    card.querySelector('.fighter-name').textContent=p.name+(p.id===myId?' (나)':'');
+    card.querySelector('.fighter-health i').style.width=Math.max(0,p.hp)+'%';
+  }
+  for(const card of arena.querySelectorAll('.fighter'))if(!fight.players.has(card.id.slice(8)))card.remove();
+  $('fightTitle').textContent=fight.ids.includes(myId)?'대결 중':'관전 중';
+  for(const button of fightPanel.querySelectorAll('[data-key]')){
+    const ms=Math.max(0,fight.cooldowns[button.dataset.key]-performance.now());
+    button.disabled=!fight.players.has(myId)||ms>0;
+    const labels={q:'Q 밀치기',e:'E 돌진',r:'R 방어'};
+    button.textContent=labels[button.dataset.key]+(ms?' '+(ms/1000).toFixed(1)+'초':'');
+  }
+}
+function sendFightState(){
+  const p=fight.players.get(myId);if(!p||!fight.session)return;
+  fightSend('fight_state',{session:fight.session,id:myId,x:p.x,hp:p.hp,guardUntil:p.guardUntil,skill:p.skill,skillUntil:p.skillUntil,seq:++fight.idSeq});
+}
+function fightReceive(data) {
+  if(!data||data.session!==fight.session||!fight.players.has(data.id)||data.id===myId)return;
+  const seq=Number(data.seq)||0;if(seq<=(fight.lastSeen.get(data.id)||0))return;
+  fight.lastSeen.set(data.id,seq);
+  const p=fight.players.get(data.id);
+  if(Number.isFinite(data.x))p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,data.x));
+  if(Number.isFinite(data.hp))p.hp=Math.max(0,Math.min(100,data.hp));
+  p.guardUntil=Number(data.guardUntil)||0;
+  p.skill=['q','e','r'].includes(data.skill)?data.skill:'';
+  p.skillUntil=Number(data.skillUntil)||0;
+}
+function fightAttack(data) {
+  if(!data||data.session!==fight.session||typeof data.eventId!=='string'||fight.effects.has(data.eventId))return;
+  fight.effects.add(data.eventId);if(fight.effects.size>200)fight.effects.delete(fight.effects.values().next().value);
+  const attacker=fight.players.get(data.id),me=fight.players.get(myId);
+  if(!attacker||!me||attacker.side===me.side||me.hp<=0)return;
+  if(Math.abs(me.x-Number(data.x))>.22||me.guardUntil>Date.now())return;
+  me.hp=Math.max(0,me.hp-20);
+  const push=me.side==='left'?-.035:.035;
+  me.x=Math.max(me.side==='left'?.04:.56,Math.min(me.side==='left'?.44:.96,me.x+push));
+  if(me.hp===0)$('fightNotice').textContent='이번 대결에서 쓰러졌어요';
+  sendFightState();
+}
+function fightUse(key){
+  const p=fight.players.get(myId),now=performance.now();
+  if(!p||!fight.session||p.hp<=0||now<fight.cooldowns[key])return;
+  const cooldown={q:1200,e:4000,r:6000};fight.cooldowns[key]=now+cooldown[key];
+  p.skill=key;p.skillUntil=Date.now()+550;
+  if(key==='r')p.guardUntil=Date.now()+1500;
+  if(key==='e'){
+    p.x+=p.side==='left'?.10:-.10;
+    p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x));
+  }
+  if(key==='q')fightSend('fight_hit',{session:fight.session,id:myId,x:p.x,eventId:myId+'_'+(++fight.idSeq)});
+  sendFightState();
+}
+function fightTick(now){
+  if(!fight.session)return;
+  const dt=Math.min(.05,(now-(fight.prev||now))/1000);fight.prev=now;
+  const p=fight.players.get(myId);
+  if(p&&p.hp>0){
+    const dir=(fight.held.has('d')?1:0)-(fight.held.has('a')?1:0);
+    if(dir)p.x=Math.max(p.side==='left'?.04:.56,Math.min(p.side==='left'?.44:.96,p.x+dir*dt*.22));
+    if(now-fight.sent>350){fight.sent=now;sendFightState();}
+  }
+  if(isTeacher&&now-fight.sendTimer>3000){fight.sendTimer=now;fightSend('fight_start',{session:fight.session,ids:fight.ids});}
+  drawFight();fight.frame=requestAnimationFrame(fightTick);
+}
+window.addEventListener('keydown',e=>{
+  if(!fight.session||e.target.matches('input,textarea,[contenteditable="true"]'))return;
+  const key=e.key.toLowerCase();if(!['a','d','q','e','r'].includes(key))return;
+  e.preventDefault();if(key==='a'||key==='d')fight.held.add(key);
+  else if(!e.repeat)fightUse(key);
+});
+window.addEventListener('keyup',e=>fight.held.delete(e.key.toLowerCase()));
+window.addEventListener('blur',()=>fight.held.clear());
+fightPanel.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('click',()=>fightUse(b.dataset.key)));
+$('fightEnd').onclick=()=>{const session=fight.session;fightSend('fight_end',{session});fightStop(session);};
+function chooseFighters(){
+ const users=collectUsers().filter(u=>!String(u.id).startsWith('fake_'));
+ if(users.length<2){$('fightNotice').textContent='플레이어가 2명 이상 필요해요';alert('플레이어가 2명 이상 있어야 시작할 수 있어요.');return;}
+ if(!isSubscribed){alert('서버가 연결된 뒤 시작해 주세요.');return;}
+ const count=Math.random()<.2?Math.min(3,users.length):2;
+ const shuffled=[...users];
+ for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+ const data={session:Date.now(),ids:shuffled.slice(0,count).map(u=>u.id)};
+ fightStart(data);fightSend('fight_start',data);
+}
+
 applyUIState(false); syncNickname(); fitScreen(); connect(); showUpdate();
 try {
   const restore = JSON.parse(sessionStorage.getItem('blocks-net-switch') || 'null');
