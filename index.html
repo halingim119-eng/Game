@@ -504,6 +504,10 @@ body.bshake{animation:shk .08s linear 14}
 .special-card{display:flex;flex-direction:column;gap:4px;height:100%;font-size:11px}.special-top{display:flex;justify-content:space-between;font-size:13px}.special-player{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:bold}.special-player img{width:60px;height:60px;object-fit:contain}.solved #specialAvatar{filter:drop-shadow(0 0 9px #ffd466);animation:specialGlow 1s ease-in-out infinite alternate}@keyframes specialGlow{to{filter:drop-shadow(0 0 16px #f4a956)}}
 .special-problem{display:flex;align-items:center;gap:4px;min-height:65px}.special-problem canvas{width:80px;height:60px;flex:none}.special-problem p{margin:0;line-height:1.35}.special-card input{min-width:0;flex:1;padding:4px;border:1px solid #d9c6b5;border-radius:6px}.special-card button{border:1px solid #d7bca5;border-radius:6px;background:#fff8ef;color:#604235;padding:4px 7px;cursor:pointer;font:inherit}#specialAnswerBox,#specialCommandBox{display:flex;gap:4px;align-items:center}#specialStatus{min-height:14px;margin:0;color:#bd6b50}#specialListToggle{align-self:flex-start}#specialList{min-height:0;flex:1}#specialCommandRows{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px}#specialCommandRows div{display:flex;gap:4px;justify-content:space-between;border-bottom:1px solid #f1e6db;font-size:10px;white-space:nowrap}#specialCommandRows span{color:#8b786a}.special-pages{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:3px}.fighter-cloud{display:none;position:absolute;left:0;right:0;top:5px;font-size:80px;color:#eff6f7;text-shadow:0 1px 4px #95adb4;line-height:1}.fighter.clouded .fighter-cloud{display:block}.fighter.clouded img{opacity:.12}
 
+
+#syncTestButton{position:fixed;right:52px;bottom:8px;z-index:9000;height:38px;padding:0 10px;border:1px solid #d8dfe7;border-radius:10px;background:#fff;color:#475569;box-shadow:0 2px 8px #1e293b1a;font-size:12px;cursor:pointer}
+#syncTestPanel[hidden]{display:none!important}#syncTestPanel{position:fixed;z-index:9001;right:8px;bottom:54px;width:min(520px,calc(100vw - 16px));padding:12px;background:#fff;border:1px solid #e2d7ca;border-radius:12px;box-shadow:0 8px 30px #3f342c33;color:#554236}#syncTestPanel header{display:flex;justify-content:space-between;align-items:center;font-weight:bold;font-size:13px}#syncTestPanel button{border:1px solid #e0d2c4;background:#fffaf5;border-radius:6px;padding:5px 9px;cursor:pointer}#syncTestCanvas{display:block;width:100%;height:auto;margin:8px 0;border-radius:8px;background:#fbf5e9}#syncTestStatus{font-size:11px;color:#71685e;min-height:16px}
+
 </style>
 <style>.color-row,#swatches{display:flex;align-items:center;gap:8px;margin:6px 0}.color-row input{cursor:pointer}.color-dot{width:25px;height:25px;border:2px solid #cbd5e1;border-radius:50%}#swatches{flex-wrap:wrap;margin-bottom:12px}.profile-thumb-card{flex-direction:column;gap:4px;font-size:12px;color:#334155}.profile-thumb-card[aria-pressed=true],.color-dot[aria-pressed=true]{border-color:#2563eb}.profile-thumb-img{height:48px}.card-image{cursor:pointer}a.btn{text-align:center;text-decoration:none}.profile-grid-container{align-content:start}</style>
 <style>
@@ -2371,6 +2375,50 @@ setMuted(mutedOnLoad);
 muteButton.onclick=()=>setMuted(!sfxMute);
 document.body.appendChild(muteButton);
 
+const syncTestButton=document.createElement('button');syncTestButton.id='syncTestButton';syncTestButton.type='button';syncTestButton.textContent='테스트';syncTestButton.setAttribute('aria-pressed','false');document.body.append(syncTestButton);
+const syncTestPanel=document.createElement('section');syncTestPanel.id='syncTestPanel';syncTestPanel.hidden=true;
+syncTestPanel.innerHTML='<header><span>서버 공 움직임 테스트</span><button type="button" id="syncTestClose">닫기</button></header><canvas id="syncTestCanvas" width="500" height="260" aria-label="서버에서 받은 공 30개"></canvas><div id="syncTestStatus" role="status">서버 연결을 기다리는 중</div>';
+document.body.append(syncTestPanel);
+let syncTest=null;
+function stopSyncTest(){
+ const test=syncTest;syncTest=null;syncTestPanel.hidden=true;syncTestButton.setAttribute('aria-pressed','false');
+ if(!test)return;clearInterval(test.timer);clearInterval(test.watchdog);
+ Promise.resolve(test.writerTransport.removeChannel(test.writer)).catch(()=>{});
+ Promise.resolve(test.readerTransport.removeChannel(test.reader)).catch(()=>{});
+}
+function startSyncTest(){
+ stopSyncTest();syncTestPanel.hidden=false;syncTestButton.setAttribute('aria-pressed','true');
+ const canvas=$('syncTestCanvas'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+ const status=$('syncTestStatus');status.textContent='서버 연결 중...';
+ const factory=()=>backend==='supabase'?supabaseTransport():cloudTransport('https://cloudnest-api-hub.carvedcocoa512.chatgpt.site/api/broadcast','srv_77de7c5874904ea6abf14403dc535276','pub_971a6eec569c4b0ba132eeb5900d34a865d2297e97beb1b6');
+ const writerTransport=factory(),readerTransport=factory(),name='ball-test-'+crypto.randomUUID();
+ const writer=writerTransport.channel(name,{config:{broadcast:{self:false}}}),reader=readerTransport.channel(name,{config:{broadcast:{self:false}}});
+ const test={writerTransport,readerTransport,writer,reader,writerReady:false,readerReady:false,seq:0,received:0,lastAt:0};syncTest=test;
+ // The simulation state is used only to produce messages. Drawing uses the received snapshot.
+ const simulated=Array.from({length:30},()=>({x:.06+Math.random()*.88,y:.08+Math.random()*.84,vx:(Math.random()-.5)*.035,vy:(Math.random()-.5)*.05}));
+ reader.on('broadcast',{event:'balls'},({payload})=>{
+  if(syncTest!==test||!payload||!Number.isSafeInteger(payload.seq)||payload.seq<=test.received||!Array.isArray(payload.positions)||payload.positions.length!==30)return;
+  if(payload.positions.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p.some(v=>v<0||v>1)))return;
+  test.received=payload.seq;test.lastAt=Date.now();ctx.clearRect(0,0,canvas.width,canvas.height);
+  payload.positions.forEach(([x,y],i)=>{ctx.beginPath();ctx.arc(x*canvas.width,y*canvas.height,7,0,Math.PI*2);ctx.fillStyle=['#ef9e86','#e9bd73','#a8c4b0','#b3c6d9','#d4b3a7'][i%5];ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.stroke();});
+  status.textContent='서버에서 받음 · 공 30개 · 왕복 '+Math.max(0,Date.now()-payload.sent)+'ms · '+backend;
+ });
+ const update=()=>{
+  if(syncTest!==test||!test.writerReady||!test.readerReady)return;
+  for(const ball of simulated){if(Math.random()<.13){ball.vx+=(Math.random()-.5)*.015;ball.vy+=(Math.random()-.5)*.015;}
+   ball.vx=Math.max(-.045,Math.min(.045,ball.vx));ball.vy=Math.max(-.06,Math.min(.06,ball.vy));ball.x+=ball.vx;ball.y+=ball.vy;
+   if(ball.x<.02||ball.x>.98){ball.x=Math.max(.02,Math.min(.98,ball.x));ball.vx*=-1;}
+   if(ball.y<.04||ball.y>.96){ball.y=Math.max(.04,Math.min(.96,ball.y));ball.vy*=-1;}}
+  const message={seq:++test.seq,sent:Date.now(),positions:simulated.map(b=>[Math.round(b.x*10000)/10000,Math.round(b.y*10000)/10000])};
+  Promise.resolve(writer.send({type:'broadcast',event:'balls',payload:message})).catch(()=>{if(syncTest===test)status.textContent='전송 실패 · 다시 연결 중';});
+ };
+ reader.subscribe(state=>{if(syncTest!==test)return;test.readerReady=state==='SUBSCRIBED';if(!test.readerReady)status.textContent='받는 연결 재시도 중...';});
+ writer.subscribe(state=>{if(syncTest!==test)return;test.writerReady=state==='SUBSCRIBED';if(!test.writerReady)status.textContent='보내는 연결 재시도 중...';});
+ test.timer=setInterval(update,350);test.watchdog=setInterval(()=>{if(syncTest===test&&test.seq>0&&Date.now()-(test.lastAt||test.started)>3000)status.textContent='서버 응답을 기다리는 중...';},1000);test.started=Date.now();
+}
+syncTestButton.onclick=()=>syncTest?stopSyncTest():startSyncTest();$('syncTestClose').onclick=stopSyncTest;
+
+
 /* ---------- 목숨 / 탈락 / 관전 ---------- */
 function renderHud() {
   if (gameMode === 'knockout' || gameMode === 'onehit') $('koLives').innerText = isDead ? '💀' : '❤️'.repeat(Math.max(0, myLives));
@@ -3586,7 +3634,7 @@ setInterval(() => { if (infoOn && Date.now() >= infoAt) infoShow(infoI + 1); }, 
   document.querySelector('.right-card-container').appendChild($('toastBox'));   // 알림은 플레이어들 카드 오른쪽 아래 구석
   const fsCheck = () => { const bad = !fsOn() && !isTeacher; w.classList.toggle('on', bad); bl.style.display = bad ? 'block' : 'none'; };
   const go = () => { if (!fsOn()) fsReq(); };
-  addEventListener('click', e => { if (!e.target.closest('#muteButton')) go(); }, true);
+  addEventListener('click', e => { if (!e.target.closest('#muteButton,#syncTestButton,#syncTestPanel')) go(); }, true);
   addEventListener('keydown', e => {
     if (e.target.closest?.('#muteButton')) return;
     if (e.key !== 'Escape') go();
@@ -3839,11 +3887,12 @@ function voteTick(){
   const highest=Math.max(...counts.map(x=>x.n));const choices=counts.filter(x=>x.n===highest);
   const difficulty=choices[Math.floor(Math.random()*choices.length)].pi;
   const users=collectUsers().filter(u=>!String(u.id).startsWith('fake_'));
-  if(users.length<2){votePanel.hidden=true;mathGame.vote=null;alert('플레이어가 2명 이상 있어야 해요.');return;}
+  if(!users.length){votePanel.hidden=true;mathGame.vote=null;alert('참가자를 찾을 수 없어요.');return;}
   for(let i=users.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[users[i],users[j]]=[users[j],users[i]];}
   const split=Math.ceil(users.length/2),teams={};
   users.forEach((u,i)=>{teams[u.id]=i<split?'left':'right';});
-  const data={session:v.session,ids:[users[0].id,users[split].id],teams,difficulty};
+  const ids=users.length===1?[users[0].id]:[users[0].id,users[split].id];
+  const data={session:v.session,ids,teams,difficulty};
   votePanel.hidden=true;mathGame.vote=null;mathGame.fightStartPacket=data;
   fightStart(data);fightSend('fight_start',data);
  }else{$('piVoteMessage').textContent='결과를 기다리는 중이에요.';}
@@ -3880,7 +3929,7 @@ function beginPiVote(){
  if(!isTeacher||fight.session||mathGame.vote)return;
  if(!isSubscribed){alert('서버 연결 후 시작할 수 있어요.');return;}
  const users=collectUsers().filter(u=>!String(u.id).startsWith('fake_'));
- if(users.length<2){alert('플레이어가 2명 이상 필요해요.');return;}
+ if(!users.length){alert('참가자를 찾을 수 없어요.');return;}
  const data={session:Date.now(),end:Date.now()+8000,host:myId};
  onVoteStart(data);fightSend('pi_vote',data);
  const replay=setInterval(()=>{if(!mathGame.vote||mathGame.vote.session!==data.session||Date.now()>=data.end){clearInterval(replay);return;}fightSend('pi_vote',data);},1500);
@@ -4051,9 +4100,9 @@ function showFight() {
   $('fightEnd').hidden=!isTeacher;
 }
 function fightStart(data) {
-  if(!data || !Array.isArray(data.ids)||data.ids.length!==2||data.ids.some(id=>typeof id!=='string'))return;
+  if(!data || !Array.isArray(data.ids)||data.ids.length<1||data.ids.length>2||new Set(data.ids).size!==data.ids.length||data.ids.some(id=>typeof id!=='string'))return;
   if(data.session<=fight.lastEnd||data.session===fight.session)return;
-  if(![300,310,314].includes(data.difficulty)||!data.teams||data.teams[data.ids[0]]!=='left'||data.teams[data.ids[1]]!=='right')return;
+  if(![300,310,314].includes(data.difficulty)||!data.teams||data.teams[data.ids[0]]!=='left'||(data.ids.length===2&&data.teams[data.ids[1]]!=='right'))return;
   if(mathGame.voteLoop)clearInterval(mathGame.voteLoop);
   mathGame.vote=null;votePanel.hidden=true;
   fight.teams=data.teams;fight.difficulty=data.difficulty;fight.scores={};fight.cardSeen=new Set();
@@ -4068,7 +4117,7 @@ function fightStart(data) {
   });
   fight.lastSeen.clear();fight.prev=0;fight.sent=0;special.round=null;special.seen.clear();special.nextAt=Date.now()+10000;special.closeAt=0;specialPanel.hidden=true;
   showFight();
-  $('fightNotice').textContent=fight.ids.includes(myId)?'A · D 이동   Q 공격하기':mathGame.team?'문제를 풀어 팀을 응원해요':'관전 중';
+  $('fightNotice').textContent=fight.ids.length===1?'혼자 연습 중 · A/D 이동 · Q 공격':fight.ids.includes(myId)?'A · D 이동   Q 공격하기':mathGame.team?'문제를 풀어 팀을 응원해요':'관전 중';
   renderTeams();newMathProblem();
   drawFight();cancelAnimationFrame(fight.frame);fight.frame=requestAnimationFrame(fightTick);
 }
@@ -4111,7 +4160,7 @@ function drawFight(){
   }
   for(const card of arena.querySelectorAll('.fighter'))if(!fight.players.has(card.id.slice(8)))card.remove();
   jumpButton.hidden=!(fight.players.get(myId)?.flyUntil>now);
-  $('fightTitle').textContent=fight.ids.includes(myId)?'대표 대결':mathGame.team?'팀 대결':'관전 중';
+  $('fightTitle').textContent=fight.ids.length===1?'혼자 연습':fight.ids.includes(myId)?'대표 대결':mathGame.team?'팀 대결':'관전 중';
   for(const button of fightPanel.querySelectorAll('[data-key]')){
     const ms=Math.max(0,fight.cooldowns[button.dataset.key]-performance.now());
     button.disabled=!fight.players.has(myId)||ms>0;
