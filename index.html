@@ -546,6 +546,35 @@ iframe[title="Netlify Drawer"] { display: none !important; }
 .scratch{margin-top:6px;border:1px solid #e2e8f0;border-radius:8px;padding:6px}.scratch summary{cursor:pointer;font-size:12px}.scratch-controls{text-align:right}#scratchCanvas{display:block;background:#fffdf8;border:1px solid #e6d5c5;border-radius:6px;width:100%;height:120px;touch-action:none;cursor:crosshair}
 #mathCards{display:flex;gap:6px;margin:8px 0}.math-card{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;text-align:left;padding:8px;border:1px solid #d9c1ae;border-radius:8px;background:#fff9f0;color:#503e33;cursor:pointer}.math-card.debuff{background:#f3f8fa;border-color:#b5d6d2}.math-card strong{font-size:12px}.math-card span,.math-card small{font-size:10px;line-height:1.4}
 #teamList{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.team-column{display:flex;flex-direction:column;gap:3px;max-height:130px;overflow:auto;padding:8px;border-radius:8px;background:#fff5dc;font-size:11px}.team-column.right{background:#e8f5ef}.team-column span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style><style>
+#fightPanel{overflow:hidden!important;gap:3px!important;padding:9px!important}
+.fight-heading{flex:0 0 auto;font-size:13px;line-height:20px}
+.fight-heading button{padding:3px 7px!important}
+#fightArena{flex:0 0 122px!important;min-height:122px!important}
+.fighter img{height:74px!important}
+#fightNotice{flex:0 0 15px;font-size:11px!important;line-height:15px}
+.fight-actions{flex:0 0 auto}.fight-actions button{padding:4px!important}
+#mathPanel{position:static;flex:1 1 auto!important;min-height:0;padding-top:4px!important;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+#mathPanel[hidden]{display:none!important}
+.math-header{flex:0 0 auto;font-size:12px!important;line-height:17px}
+.math-question{flex:0 0 auto;min-height:0;max-height:105px;gap:6px!important}
+.math-question canvas{width:106px!important;height:88px!important}
+.question-text p{font-size:11px!important;line-height:1.25!important;margin:2px 0!important}
+.answer-row input{padding:4px!important}.answer-row button{padding:4px 6px!important}
+.scratch{flex:0 0 auto;margin:0!important;padding:3px 6px!important;background:#fff}
+.scratch summary{font-size:11px!important}
+.scratch[open]{position:absolute;z-index:35;inset:32px 7px 7px;padding:10px!important;display:flex;flex-direction:column;gap:5px;box-shadow:0 3px 16px #33415533}
+.scratch[open] summary{font-size:14px!important}.scratch[open] .scratch-controls{flex:0 0 auto}
+.scratch[open] #scratchCanvas{height:auto!important;flex:1;min-height:0}
+#mathCards:not([hidden]){position:absolute;z-index:25;inset:150px 7px 7px;margin:0!important;background:#fffdf7;border:1px solid #ecdccc;border-radius:10px;padding:8px;align-items:stretch}
+.math-card{justify-content:center!important;padding:7px!important}.math-card strong{font-size:12px!important}.math-card span,.math-card small{font-size:11px!important}
+#teamBoard{flex:1;min-height:0;overflow:hidden;font-size:11px}
+#teamList{height:calc(100% - 16px);margin-top:2px!important}
+.team-column{max-height:none!important;min-height:0;overflow:hidden!important;padding:4px 7px!important;gap:1px!important;font-size:10px!important}
+.team-column span{line-height:12px}.team-pages{display:flex;align-items:center;gap:6px;margin-top:auto;font-size:10px}
+.team-pages button{border:1px solid #d5c4ae;border-radius:5px;background:#fff;padding:0 8px;cursor:pointer;font:inherit}.team-pages button:disabled{opacity:.35}
+.vote-options button{min-height:100px;font-size:15px!important;font-weight:bold;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.vote-options small{font-size:14px;font-weight:normal;color:#64748b}
 </style></head>
 <body>
 <div class="main-container" id="mainContainer">
@@ -1661,6 +1690,7 @@ async function connect() {
   ch.on('broadcast', { event: 'hscatch' }, ({ payload }) => hsCaught(payload));
   ch.on('broadcast', {event:'pi_vote'}, ({payload}) => onVoteStart(payload));
   ch.on('broadcast', {event:'pi_cast'}, ({payload}) => onVoteCast(payload));
+  ch.on('broadcast', {event:'pi_tally'}, ({payload}) => onVoteTally(payload));
   ch.on('broadcast', {event:'math_card'}, ({payload}) => receiveCard(payload));
   ch.on('broadcast', {event:'math_score'}, ({payload}) => receiveScore(payload));
   ch.on('broadcast', {event:'fight_start'}, ({payload}) => fightStart(payload));
@@ -3590,7 +3620,7 @@ const cardEffects=[
 ];
 const votePanel=document.createElement('section');
 votePanel.id='piVote';votePanel.hidden=true;
-votePanel.innerHTML='<div class="vote-inner"><div class="vote-title">원주율 선택</div><p id="piVoteTimer"></p><div class="vote-options"><button data-pi="300">원주율 3</button><button data-pi="310">원주율 3.1</button><button data-pi="314">원주율 3.14</button></div><p id="piVoteMessage">원하는 난이도를 골라 주세요.</p></div>';
+votePanel.innerHTML='<div class="vote-inner"><div class="vote-title">원주율 (난이도) 선택</div><p id="piVoteTimer"></p><div class="vote-options"><button data-pi="300"><span>원주율 3</span><small>0표</small></button><button data-pi="310"><span>원주율 3.1</span><small>0표</small></button><button data-pi="314"><span>원주율 3.14</span><small>0표</small></button></div><p id="piVoteMessage" aria-live="polite"></p></div>';
 document.querySelector('.right-card-container').append(votePanel);
 const mathPanel=document.createElement('section');mathPanel.id='mathPanel';
 mathPanel.innerHTML='<div class="math-header"><strong>원 문제</strong><span id="piLabel"></span></div><div class="math-question"><canvas id="circleDiagram" width="180" height="150" aria-label="문제 그림"></canvas><div class="question-text"><p id="mathQuestion"></p><div class="answer-row"><input id="mathAnswer" type="text" inputmode="decimal" autocomplete="off" placeholder="답 입력" aria-label="정답"><span id="mathUnit"></span><button id="mathSubmit" type="button">확인</button></div><p id="mathFeedback" role="status"></p><p id="teacherAnswer" hidden></p></div></div><details class="scratch"><summary>계산 그림장</summary><div class="scratch-controls"><button id="clearScratch" type="button">지우기</button></div><canvas id="scratchCanvas" width="460" height="180" aria-label="계산 그림장"></canvas></details><div id="mathCards" hidden></div><div id="teamBoard"><strong class="team-heading">팀 랭킹</strong></div>';
@@ -3602,27 +3632,44 @@ function decimal100(value){
   const sign=value<0?'-':'';const n=Math.abs(value);
   return sign+Math.floor(n/100)+(n%100?'.'+String(n%100).padStart(2,'0').replace(/0$/,''):'');
 }
+const problemTypes = [
+  {max:12,shape:'circle',measure:'지름',question:v=>'지름이 '+v+'cm인 원의 둘레는 몇 cm인가요?',answer:(v,p)=>v*p,unit:'cm'},
+  {max:6,shape:'circle',measure:'반지름',question:v=>'반지름이 '+v+'cm인 원의 둘레는 몇 cm인가요?',answer:(v,p)=>2*v*p,unit:'cm'},
+  {max:6,shape:'circle',measure:'반지름',question:v=>'반지름이 '+v+'cm인 원의 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p,unit:'cm²'},
+  {max:6,shape:'half',measure:'반지름',question:v=>'반지름이 '+v+'cm인 반원의 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p/2,unit:'cm²'},
+  {max:3,shape:'quarter',measure:'반지름',value:n=>2*n,question:v=>'반지름이 '+v+'cm인 사분원의 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p/4,unit:'cm²'},
+  {max:12,shape:'half',measure:'지름',question:v=>'지름이 '+v+'cm인 반원의 둘레는 몇 cm인가요? (지름 포함)',answer:(v,p)=>v*p/2+v*100,unit:'cm'},
+  {max:6,shape:'circle',measure:'지름',value:n=>2*n,question:v=>'지름이 '+v+'cm인 원의 반지름은 몇 cm인가요?',answer:v=>v*50,unit:'cm'},
+  {max:6,shape:'circle',measure:'반지름',question:v=>'반지름이 '+v+'cm인 원의 지름은 몇 cm인가요?',answer:v=>v*200,unit:'cm'},
+  {max:6,shape:'circle',measure:'지름',value:n=>2*n,question:v=>'지름이 '+v+'cm인 원의 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p/4,unit:'cm²'},
+  {max:6,shape:'quarter',measure:'반지름',question:v=>'반지름이 '+v+'cm인 사분원의 둘레는 몇 cm인가요? (반지름 두 개 포함)',answer:(v,p)=>v*p/2+v*200,unit:'cm'},
+  {max:6,shape:'half',measure:'반지름',question:v=>'반지름이 '+v+'cm인 반원의 둘레는 몇 cm인가요? (지름 포함)',answer:(v,p)=>v*p+v*200,unit:'cm'},
+  {max:6,shape:'half',measure:'지름',value:n=>2*n,question:v=>'지름이 '+v+'cm인 반원의 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p/8,unit:'cm²'},
+  {max:3,shape:'quarter',measure:'지름',value:n=>4*n,question:v=>'지름이 '+v+'cm인 원의 사분원 넓이는 몇 cm²인가요?',answer:(v,p)=>v*v*p/16,unit:'cm²'},
+  {max:6,shape:'quarter',measure:'반지름',question:v=>'반지름이 '+v+'cm인 사분원의 굽은 부분 길이는 몇 cm인가요?',answer:(v,p)=>v*p/2,unit:'cm'},
+  {max:12,shape:'half',measure:'지름',question:v=>'지름이 '+v+'cm인 반원의 굽은 부분 길이는 몇 cm인가요?',answer:(v,p)=>v*p/2,unit:'cm'},
+  {max:6,shape:'quarter',measure:'지름',value:n=>2*n,question:v=>'지름이 '+v+'cm인 원의 사분원에서 굽은 부분 길이는 몇 cm인가요?',answer:(v,p)=>v*p/4,unit:'cm'},
+  {max:6,shape:'circle',measure:'반지름',question:v=>'반지름이 '+v+'cm인 원을 두 바퀴 돌면 몇 cm인가요?',answer:(v,p)=>4*v*p,unit:'cm'},
+  {max:6,shape:'circle',measure:'반지름',question:v=>'반지름이 '+v+'cm인 원 두 개의 넓이의 합은 몇 cm²인가요?',answer:(v,p)=>2*v*v*p,unit:'cm²',count:2},
+  {max:12,shape:'circle',measure:'지름',question:v=>'지름이 '+v+'cm인 원을 세 바퀴 돌면 몇 cm인가요?',answer:(v,p)=>3*v*p,unit:'cm'}
+];
 function makeCircleProblem(pi,kind,n){
-  if(![300,310,314].includes(pi)||!Number.isInteger(kind)||kind<0||kind>5||!Number.isInteger(n)||n<1||n>40)throw Error('문제 값 오류');
-  let value=n,answer,unit,question,measure;
-  switch(kind){
-    case 0: answer=value*pi;unit='cm';measure='지름';question='지름이 '+value+'cm인 원의 둘레는 몇 cm인가요?';break;
-    case 1: answer=2*value*pi;unit='cm';measure='반지름';question='반지름이 '+value+'cm인 원의 둘레는 몇 cm인가요?';break;
-    case 2: answer=value*value*pi;unit='cm²';measure='반지름';question='반지름이 '+value+'cm인 원의 넓이는 몇 cm²인가요?';break;
-    case 3: value=2*n;answer=value*value*pi/2;unit='cm²';measure='반지름';question='반지름이 '+value+'cm인 반원의 넓이는 몇 cm²인가요?';break;
-    case 4: value=2*n;answer=value*value*pi/4;unit='cm²';measure='반지름';question='반지름이 '+value+'cm인 사분원의 넓이는 몇 cm²인가요?';break;
-    case 5: value=2*n;answer=value*pi/2+value*100;unit='cm';measure='지름';question='지름이 '+value+'cm인 반원의 둘레는 몇 cm인가요? (지름 포함)';break;
-  }
-  return {pi,kind,n,value,answer,unit,question,measure};
+  const type=problemTypes[kind];
+  if(![300,310,314].includes(pi)||!type||!Number.isInteger(n)||n<1||n>type.max)throw Error('문제 값 오류');
+  const value=type.value?type.value(n):n;
+  const answer=type.answer(value,pi);
+  if(!Number.isInteger(answer))throw Error('정답 정밀도 오류');
+  return {pi,kind,n,value,answer,unit:type.unit,question:type.question(value),measure:type.measure,shape:type.shape,count:type.count||1};
 }
+
 function drawCircleDiagram(problem){
   const canvas=$('circleDiagram'),c=canvas.getContext('2d');
   c.clearRect(0,0,canvas.width,canvas.height);
   const cx=88,cy=75,r=55;
   c.save();c.fillStyle='#d7a36f';c.strokeStyle='#855333';c.lineWidth=2.2;
   c.beginPath();
-  if(problem.kind===3||problem.kind===5){c.moveTo(cx-r,cy);c.arc(cx,cy,r,Math.PI,2*Math.PI);c.closePath();}
-  else if(problem.kind===4){c.moveTo(cx-35,cy+35);c.lineTo(cx-35,cy-35);c.arc(cx-35,cy+35,70,-Math.PI/2,0);c.closePath();}
+  if(problem.shape==='half'){c.moveTo(cx-r,cy);c.arc(cx,cy,r,Math.PI,2*Math.PI);c.closePath();}
+  else if(problem.shape==='quarter'){c.moveTo(cx-35,cy+35);c.lineTo(cx-35,cy-35);c.arc(cx-35,cy+35,70,-Math.PI/2,0);c.closePath();}
   else c.arc(cx,cy,r,0,Math.PI*2);
   c.fill();c.stroke();
   // Light pencil strokes are clipped to the illustrated shape.
@@ -3631,15 +3678,20 @@ function drawCircleDiagram(problem){
   c.restore();
   const diam=problem.measure==='지름';
   c.strokeStyle='#55372b';c.fillStyle='#55372b';c.lineWidth=1.5;
-  const px=problem.kind===4?cx-35:cx,py=problem.kind===4?cy+35:cy;
-  c.beginPath();c.moveTo(diam?cx-r:px,py);c.lineTo(problem.kind===4?px+70:cx+r,py);c.stroke();
+  const px=problem.shape==='quarter'?cx-35:cx,py=problem.shape==='quarter'?cy+35:cy;
+  c.beginPath();c.moveTo(diam?cx-r:px,py);c.lineTo(problem.shape==='quarter'?px+70:cx+r,py);c.stroke();
   c.beginPath();c.arc(px,py,2.5,0,2*Math.PI);c.fill();
   c.font='bold 12px sans-serif';c.textAlign='center';
   c.fillText(problem.measure+' '+problem.value+'cm',cx,Math.min(145,cy+20));
+  if(problem.count===2){c.textAlign='right';c.fillText('같은 원 2개',177,16);}
 }
 function newMathProblem(){
   if(!fight.session||!mathGame.team)return;
-  const kind=Math.floor(Math.random()*6),n=1+Math.floor(Math.random()*40);
+  if(!mathGame.problemBag?.length){
+    mathGame.problemBag=problemTypes.flatMap((type,kind)=>Array.from({length:type.max},(_,index)=>({kind,n:index+1})));
+    for(let i=mathGame.problemBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mathGame.problemBag[i],mathGame.problemBag[j]]=[mathGame.problemBag[j],mathGame.problemBag[i]];}
+  }
+  const {kind,n}=mathGame.problemBag.pop();
   const p=makeCircleProblem(fight.difficulty,kind,n);mathGame.problem=p;mathGame.problemCounter++;
   $('mathQuestion').textContent=p.question;
   $('mathUnit').textContent=p.unit;$('mathAnswer').value='';$('mathFeedback').textContent='';
@@ -3691,16 +3743,32 @@ function sendMathScore(){fightSend('math_score',{session:fight.session,id:myId,s
 function renderTeams(){
   if(!fight.session||!fight.teams)return;
   const box=$('teamList');box.replaceChildren();
+  mathGame.teamPages??={left:0,right:0};
   for(const side of ['left','right']){
     const section=document.createElement('div');section.className='team-column '+side;
-    const members=Object.keys(fight.teams).filter(id=>fight.teams[id]===side);
+    const members=Object.keys(fight.teams).filter(id=>fight.teams[id]===side)
+      .sort((a,b)=>(fight.scores[b]||0)-(fight.scores[a]||0)||a.localeCompare(b));
     const total=members.reduce((sum,id)=>sum+(fight.scores[id]||0),0);
     const title=document.createElement('strong');title.textContent=(side==='left'?'노랑 팀':'민트 팀')+' · '+total+'점';
     section.append(title);
-    for(const id of members){
+    const pageSize=3,pages=Math.max(1,Math.ceil(members.length/pageSize));
+    mathGame.teamPages[side]=Math.min(mathGame.teamPages[side]||0,pages-1);
+    const page=mathGame.teamPages[side];
+    members.slice(page*pageSize,(page+1)*pageSize).forEach(id=>{
       const user=activeUsers.find(u=>u.id===id),line=document.createElement('span');
       line.textContent=(user?.nickname||'플레이어')+(fight.ids.includes(id)?' ⚔':'')+(id===myId?' (나)':'')+' · '+(fight.scores[id]||0)+'점';
       section.append(line);
+    });
+    if(pages>1){
+      const nav=document.createElement('div');nav.className='team-pages';
+      const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');
+      prev.type=next.type='button';prev.textContent='‹';next.textContent='›';
+      prev.setAttribute('aria-label',(side==='left'?'노랑 팀':'민트 팀')+' 이전 페이지');
+      next.setAttribute('aria-label',(side==='left'?'노랑 팀':'민트 팀')+' 다음 페이지');
+      label.textContent=(page+1)+' / '+pages;prev.disabled=page===0;next.disabled=page===pages-1;
+      prev.onclick=()=>{mathGame.teamPages[side]--;renderTeams();};
+      next.onclick=()=>{mathGame.teamPages[side]++;renderTeams();};
+      nav.append(prev,label,next);section.append(nav);
     }
     box.append(section);
   }
@@ -3737,7 +3805,9 @@ function updateCardEffects(p,now){
 function onVoteStart(data){
  if(!data||!Number.isSafeInteger(data.session)||!Number.isFinite(data.end)||data.end<Date.now()-2000||fight.session||data.session<=fight.lastEnd)return;
  if(mathGame.vote?.session===data.session)return;
- mathGame.vote={session:data.session,end:data.end,host:data.host,choice:null,votes:{}};
+ mathGame.vote={session:data.session,end:data.end,host:data.host,choice:null,votes:{},counts:[0,0,0],revision:0};
+ votePanel.querySelectorAll('[data-pi]').forEach(button=>{button.classList.remove('selected');button.querySelector('small').textContent='0표';});
+ $('piVoteMessage').textContent='';
  votePanel.hidden=false;
  mathGame.voteLoop&&clearInterval(mathGame.voteLoop);
  mathGame.voteLoop=setInterval(voteTick,100);
@@ -3747,6 +3817,7 @@ function voteTick(){
  const v=mathGame.vote;if(!v)return;
  const remaining=Math.max(0,v.end-Date.now());
  $('piVoteTimer').textContent='남은 시간 '+(remaining/1000).toFixed(1)+'초';
+ if(v.host===myId&&remaining>0&&Date.now()-(v.lastTally||0)>1000){v.lastTally=Date.now();sendVoteTally();}
  if(v.choice&&remaining>0&&Date.now()-(v.lastSent||0)>1200){v.lastSent=Date.now();fightSend('pi_cast',{session:v.session,id:myId,choice:v.choice});}
  if(remaining>0)return;
  clearInterval(mathGame.voteLoop);mathGame.voteLoop=null;
@@ -3767,6 +3838,7 @@ function voteTick(){
 votePanel.querySelectorAll('[data-pi]').forEach(button=>button.onclick=()=>{
  const v=mathGame.vote;if(!v||Date.now()>=v.end)return;
  v.choice=Number(button.dataset.pi);v.votes[myId]=v.choice;
+ if(v.host===myId){v.revision++;sendVoteTally();}
  votePanel.querySelectorAll('[data-pi]').forEach(x=>x.classList.toggle('selected',x===button));
  $('piVoteMessage').textContent='선택했어요!';v.lastSent=Date.now();
  fightSend('pi_cast',{session:v.session,id:myId,choice:v.choice});
@@ -3774,7 +3846,22 @@ votePanel.querySelectorAll('[data-pi]').forEach(button=>button.onclick=()=>{
 function onVoteCast(data){
  const v=mathGame.vote;
  if(!v||v.host!==myId||data?.session!==v.session||Date.now()>v.end||![300,310,314].includes(data.choice))return;
- if(collectUsers().some(u=>u.id===data.id))v.votes[data.id]=data.choice;
+ if(collectUsers().some(u=>u.id===data.id)&&v.votes[data.id]!==data.choice){v.votes[data.id]=data.choice;v.revision++;sendVoteTally();}
+}
+function renderVoteTally(counts){
+  votePanel.querySelectorAll('[data-pi]').forEach((button,index)=>{button.querySelector('small').textContent=counts[index]+'표';});
+}
+function sendVoteTally(){
+  const v=mathGame.vote;if(!v||v.host!==myId)return;
+  const counts=[300,310,314].map(pi=>Object.values(v.votes).filter(choice=>choice===pi).length);
+  v.counts=counts;renderVoteTally(counts);
+  fightSend('pi_tally',{session:v.session,host:v.host,revision:v.revision,counts});
+}
+function onVoteTally(data){
+  const v=mathGame.vote;
+  if(!v||data?.session!==v.session||data.host!==v.host||!Number.isSafeInteger(data.revision)||data.revision<v.revision)return;
+  if(!Array.isArray(data.counts)||data.counts.length!==3||data.counts.some(n=>!Number.isInteger(n)||n<0||n>1000))return;
+  v.revision=data.revision;v.counts=data.counts;renderVoteTally(data.counts);
 }
 function beginPiVote(){
  if(!isTeacher||fight.session||mathGame.vote)return;
@@ -3802,7 +3889,7 @@ function fightStart(data) {
   if(mathGame.voteLoop)clearInterval(mathGame.voteLoop);
   mathGame.vote=null;votePanel.hidden=true;
   fight.teams=data.teams;fight.difficulty=data.difficulty;fight.scores={};fight.cardSeen=new Set();
-  mathGame.team=data.teams[myId]||null;mathGame.points=0;mathPanel.hidden=!mathGame.team;
+  mathGame.team=data.teams[myId]||null;mathGame.points=0;mathGame.problemBag=[];mathGame.teamPages={left:0,right:0};mathPanel.hidden=!mathGame.team;
   fight.session=data.session;fight.ids=data.ids;fight.players.clear();fight.effects.clear();
   fight.cooldowns={q:0};
   data.ids.forEach((id,i)=>{
